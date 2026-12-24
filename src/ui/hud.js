@@ -1,12 +1,12 @@
 // 遊んでいる間の画面：上に稜線の時計、下に電気の数字、雲の影に道しるべの札。欄や帯は置かない。
 import { ridge, ridgeY, RIDGE } from './art.js';
 import { big, steps, mult } from './format.js';
-import { LEN, BOSS_AT, preview, hillAt, under } from '../core/sim.js';
+import { LEN, preview, hillAt, under } from '../core/sim.js';
 const $ = (s, r = document) => r.querySelector(s); const root = $('#hud');
 let P = {}; let tags = []; const memo = new Map(); let signT = 0; let signKey = '';
 const text = (el, v) => { if (memo.get(el) !== v) { memo.set(el, v); el.textContent = v; } };
 export function build(portraits) {
-  P = portraits; root.innerHTML = `<div id="ridge">${ridge(BOSS_AT / LEN)}</div><div id="bestBox"><small>きょうの一発</small><b id="best">0</b></div>
+  P = portraits; root.innerHTML = `<div id="ridge">${ridge(0.753)}</div><div id="bestBox"><small>きょうの一発</small><b id="best">0</b></div>
   <button id="pause" data-act="pause" aria-label="ひと休み"><i></i><i></i></button><div id="tags"></div><div id="pops"></div><div id="sign"><span></span></div>
   <div id="volt"><div id="goal"><i></i><img alt=""><b></b></div><div id="formula"><span id="fS"></span><i>×</i><span id="fN"></span><em>段</em><span id="fM"></span></div><b id="num">0</b></div>
   <div id="stick"><i></i></div><div id="press"><svg viewBox="0 0 48 48"><path d="M27 5L11 27h10l-4 17 19-24H25l6-15z"/></svg></div>`;
@@ -19,7 +19,9 @@ export function pop(x, y, html, cls = '') { const e = document.createElement('di
 export function boom(V, rec) { const n = el('volt'); n.classList.remove('boom', 'rec'); void n.offsetWidth; n.classList.add('boom'); if (rec) n.classList.add('rec'); text(el('num'), big(V)); }
 let boomT = 0; export const setBoom = (t) => { boomT = t; };
 export function reset() { signKey = ''; signT = 0; boomT = 0; el('sign')?.classList.remove('on'); if (el('pops')) el('pops').innerHTML = ''; el('volt')?.classList.remove('boom', 'rec', 'risk'); }
+const bossMark = (w) => { const u = w.bossAt / LEN; const g = root.querySelector('.rgBoss'); if (memo.get(g) !== u) { memo.set(g, u); g.setAttribute('transform', `translate(${u * 600},${ridgeY(u) - 14})`); } };
 export function update(dt, w, view, pw) {
+  bossMark(w);
   signT = Math.max(0, signT - dt); boomT = Math.max(0, boomT - dt);
   const u = Math.min(1, w.t / LEN); const sx = u * 600; const sy = ridgeY(u); const sun = el('sun'); sun.setAttribute('transform', `translate(${sx.toFixed(1)},${(sy - 3).toFixed(1)})`); sun.classList.toggle('moon', w.t > 247); sun.classList.toggle('late', w.t > LEN - 20);
   const d = `M${RIDGE.filter((p) => p[0] < sx).map((p) => p.join(',')).join('L')}L${sx.toFixed(1)},${sy.toFixed(1)}`; el('rgDone').setAttribute('d', d);

@@ -4,10 +4,10 @@ import { ORDER } from './kinds.js';
 export const SAVE_VERSION = 1;
 // 印：[数える物, 要る数]
 export const BADGES = {
-  hinata: [['best', 1e5], ['maxN', 80], ['wolvesIn', 2]],
-  suribachi: [['best', 2e6], ['kindN', 7], ['maxStep', 22]],
-  fusha: [['best', 5e6], ['maxChain', 6], ['maxStep', 32]],
-  koori: [['best', 2e7], ['shells', 4], ['maxN', 250]],
+  hinata: [['maxN', 100], ['best', 3e6], ['wolvesIn', 6]],
+  suribachi: [['kindN', 9], ['best', 1e7], ['maxStep', 21]],
+  fusha: [['maxChain', 5], ['best', 3e7], ['maxStep', 26]],
+  koori: [['maxN', 250], ['best', 1e8], ['shells', 5]],
 };
 // 印の合計がこの数になると開く物
 export const GIFTS = [

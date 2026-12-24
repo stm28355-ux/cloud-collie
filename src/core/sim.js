@@ -4,6 +4,7 @@ import { KINDS, GROW, GROW_SIRO, FULL, SPIRE, FEAR } from './kinds.js';
 import { layout, chain, firstBase, nextBase, safeOf, radius, DH } from './stack.js';
 import { placeOf, grad, bowl } from './places.js';
 import { rand } from './rng.js';
+import { WEATHER } from './weather.js';
 export const DT = 1 / 60; export const LEN = 300; export const MAXN = 130; export const BOSS_AT = 226;
 export const DOGS = {
   collie: { speed: 8.8, stage: 1, safe: 0, base: 0 },
@@ -14,11 +15,11 @@ export const DOGS = {
 const G9 = 20; const TAU = Math.PI * 2;
 const hyp = Math.hypot; const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const TIER = [{ m: 1, n: 2, R: 3.6 }, { m: 3.6, n: 3, R: 4.8 }, { m: 13, n: 5, R: 6.4 }];
-export const needAt = (t) => 55 * (1 + t / 14) ** 2.15;
+export const needAt = (t) => 55 * (1 + t / 14) ** 2.15 * Math.exp((Math.max(0, t - 60) / 80) ** 1.15); // 始めはゆるく、昼から先は、群れののびと同じ形でふえる
 
-export function newRun({ place = 'hinata', seed = 1, party = [], dog = 'collie' } = {}) {
-  const pl = placeOf(place);
-  const w = { v: 1, place: pl.id, pl, seed, rs: (seed * 7919 + 13) >>> 0, t: 0, mode: 'free', cool: 0, id: 1, dogK: dog, D: DOGS[dog] ?? DOGS.collie, dog: { x: 0, z: 3, y: 0, vx: 0, vz: 0, dir: Math.PI, a: 0 }, G: { x: 0, z: 0 }, C: { x: 0, z: 0 }, spin: 0, sheep: [], clouds: [], wolves: [], strikes: [], later: [], hold: null, zap: null, gust: null, boss: null, best: 0, sum: 0, shots: 0, pops: 0, maxStep: 0, maxChain: 0, wolvesIn: 0, topples: 0, lost: 0, extra: 0, kinds: {}, nextCloud: 5, nextNiji: 118, nextWolf: pl.wolf, nextGust: 26, nextStrike: 0, over: false, ev: [], maxN: 0, wool: 1 };
+export function newRun({ place = 'hinata', seed = 1, party = [], dog = 'collie', sky = 'hare' } = {}) {
+  const pl = placeOf(place); const W = WEATHER[sky] ?? {};
+  const w = { v: 1, place: pl.id, pl, seed, sky, W, party, bossAt: W.boss ?? BOSS_AT, rs: (seed * 7919 + 13) >>> 0, t: 0, mode: 'free', cool: 0, id: 1, dogK: dog, D: DOGS[dog] ?? DOGS.collie, dog: { x: 0, z: 3, y: 0, vx: 0, vz: 0, dir: Math.PI, a: 0 }, G: { x: 0, z: 0 }, C: { x: 0, z: 0 }, spin: 0, sheep: [], clouds: [], wolves: [], strikes: [], later: [], hold: null, zap: null, gust: null, boss: null, best: 0, sum: 0, shots: 0, pops: 0, maxStep: 0, maxChain: 0, wolvesIn: 0, topples: 0, lost: 0, extra: 0, kinds: {}, nextCloud: 5, nextNiji: W.niji?.[0] ?? 118, nextWolf: W.wolf?.[0] ?? pl.wolf, nextGust: 26, nextStrike: W.mark?.[0] ?? 1e9, over: false, ev: [], maxN: 0, wool: 1 };
   for (const k of ['siro', 'siro', 'siro', 'siro', 'siro', 'siro', ...party]) addSheep(w, k, { x: rnd(w, -3, 3), z: rnd(w, -3, 2), m: 'walk' });
   // 始めの空：すぐ近くに小さい雲、まわりに5つ
   cloud(w, { k: 'siro', tier: 0, x: 0.5, z: -8, slow: 0.35 });
@@ -34,7 +35,7 @@ export function addSheep(w, k, o = {}) {
   if (w.sheep.length >= MAXN) { // 満員：同じ種類の羊と1つになって、大きくなる（数の効き目はそのまま）
     w.extra++; w.maxN = Math.max(w.maxN, w.sheep.length + w.extra); const small = (kk) => w.sheep.reduce((b, s) => (s.k === kk && s.m !== 'held' && (!b || s.n < b.n) ? s : b), null); const join = (a, g, n) => { a.g += g; a.n += n; };
     const a = small(k); if (a) { join(a, w.wool, 1); w.ev.push({ e: 'merge', id: a.id, k }); return null; }
-    const cnt = {}; for (const s of w.sheep) cnt[s.k] = (cnt[s.k] ?? 0) + 1; const kk = Object.keys(cnt).sort((x, y) => cnt[y] - cnt[x])[0]; const out = w.sheep.findIndex((s) => s.k === kk && s.m === 'walk'); if (out < 0 || cnt[kk] < 2) return null; const [o1] = w.sheep.splice(out, 1); const b = small(kk); if (b) join(b, o1.g, o1.n);
+    const cnt = {}; for (const s of w.sheep) cnt[s.k] = (cnt[s.k] ?? 0) + 1; const kk = Object.keys(cnt).sort((x, y) => cnt[y] - cnt[x])[0]; let out = w.sheep.findIndex((s) => s.k === kk && s.m !== 'held' && s.m !== 'slot'); if (cnt[kk] < 2) return null; if (out < 0) { w.later.push({ at: 0.4, late: k, x: o.x, y: o.y, z: o.z }); w.kinds[k]--; w.extra--; return null; } // みんな塔にいる時は、少し待ってから const [o1] = w.sheep.splice(out, 1); const b = small(kk); if (b) join(b, o1.g, o1.n);
   }
   const x = o.x ?? 0; const z = o.z ?? 0;
   const s = { id: w.id++, k, x, z, y: o.y ?? gy(w, x, z), vx: o.vx ?? 0, vy: o.vy ?? 0, vz: o.vz ?? 0, dir: rnd(w, 0, TAU), q: 0, g: w.wool, n: 1, m: o.m ?? 'air', t: 0, hop: 1, slot: null, from: null, b: 0, ph: rnd(w) };
@@ -43,12 +44,12 @@ export function addSheep(w, k, o = {}) {
 export const capOf = (s) => (s.k === 'kuro' ? Infinity : KINDS[s.k].cap * s.g);
 export const isFull = (s) => s.q >= (KINDS[s.k].base ?? KINDS[s.k].cap) * s.g * 0.97;
 export function cloud(w, o = {}) {
-  const wd = (w.pl.wind[0] * Math.PI) / 180; const sp = w.pl.wind[1] * rnd(w, 0.7, 1.25) * (o.slow ?? 1);
-  const tier = o.tier ?? (rnd(w) < 0.5 ? 0 : rnd(w) < 0.68 ? 1 : 2); const T = TIER[tier];
+  const wd = (w.pl.wind[0] * Math.PI) / 180; const sp = w.pl.wind[1] * rnd(w, 0.7, 1.25) * (o.slow ?? 1) * (w.W.wind ?? 1);
+  const tier = o.tier ?? w.W.tier ?? (rnd(w) < 0.5 ? 0 : rnd(w) < 0.68 ? 1 : 2); const T = TIER[tier];
   const k = o.k ?? pick(w, w.pl.sky.filter(([a, b]) => w.t >= a && w.t < b).map(([, , kk, n]) => [kk, n]));
   const off = rnd(w, -0.72, 0.72) * w.pl.R; const far = w.pl.R + 11;
   const c = { id: w.id++, k, tier, R: T.R, n: T.n, x: o.x ?? -Math.cos(wd) * far - Math.sin(wd) * off, z: o.z ?? -Math.sin(wd) * far + Math.cos(wd) * off, y: 12.5 + tier * 1.6 + rnd(w, -0.8, 0.8), vx: Math.cos(wd) * sp, vz: Math.sin(wd) * sp, t: 0, hurt: 0, dead: false };
-  c.need0 = c.need = nice(needAt(w.t) * w.pl.k * T.m * (k === 'niji' || k === 'hoshi' ? 1.6 : 1) * rnd(w, 0.8, 1.2)); w.clouds.push(c); return c;
+  c.need0 = c.need = nice(needAt(w.t) * w.pl.k * (o.need ?? w.W.need ?? 1) * T.m * (k === 'niji' || k === 'hoshi' ? 1.6 : 1) * rnd(w, 0.8, 1.2)); w.clouds.push(c); return c;
 }
 const nice = (v) => { const p = 10 ** Math.max(0, Math.floor(Math.log10(v)) - 1); return Math.max(1, Math.round(v / p) * p); };
 
@@ -159,8 +160,9 @@ function strikeCloud(w, c0, V) {
 }
 export const shellNeed = (w, i) => w.pl.boss[i] ?? w.pl.boss[w.pl.boss.length - 1] * 10 ** (i - w.pl.boss.length + 1);
 function pop(w, l) {
+  if (l.late) { addSheep(w, l.late, { x: l.x, z: l.z, y: l.y, vy: 1, m: 'air' }); return; }
   const c = w.clouds.find((q) => q.id === l.id); if (!c) return; w.pops++; w.wool *= GROW; for (const s of w.sheep) s.g *= s.k === 'siro' && s.up ? GROW_SIRO : GROW;
-  const kinds = []; if (l.shell !== undefined) { kinds.push('nyudo', ...Array(3 + l.shell).fill(['siro', 'inazuma', 'yuyake', 'niji', 'hoshi', 'kiri'][l.shell % 6])); } else { for (let i = 0; i < c.n + l.more; i++) kinds.push(c.k); w.clouds.splice(w.clouds.indexOf(c), 1); }
+  const kinds = []; if (l.shell !== undefined) { kinds.push('nyudo', ...Array(3 + l.shell + (w.W.boss ? 3 : 0)).fill(['siro', 'inazuma', 'yuyake', 'niji', 'hoshi', 'kiri'][l.shell % 6])); } else { for (let i = 0; i < c.n + l.more; i++) kinds.push(c.k); w.clouds.splice(w.clouds.indexOf(c), 1); }
   w.ev.push({ e: 'pop', id: c.id, k: c.k, n: l.n, x: c.x, y: c.y, z: c.z, R: c.R, count: kinds.length, shell: l.shell, V: l.V, need: c.need0 });
   for (const k of kinds) { const a = rnd(w, 0, TAU); const d = rnd(w, 0, c.boss ? 6 : c.R * 0.8); addSheep(w, k, { x: c.x + Math.cos(a) * d, z: c.z + Math.sin(a) * d, y: c.y + rnd(w, -1, 1), vx: Math.cos(a) * 1.5, vz: Math.sin(a) * 1.5, vy: rnd(w, 1, 5), m: 'air' }); }
 }
@@ -188,7 +190,7 @@ function sheepStep(w, dt) {
     const dx = tx - s.x; const dz = tz - s.z; const d = hyp(dx, dz); const max = 8.4 + Math.min(4, d * 0.12) - s.ph * 0.8; const v = d < 0.35 ? 0 : Math.min(max, d * 2.6); const k = 1 - Math.exp(-5.5 * dt);
     s.vx += ((d > 0 ? dx / d : 0) * v - s.vx) * k; s.vz += ((d > 0 ? dz / d : 0) * v - s.vz) * k; if (w.gust?.t > 0) { s.vx += w.gust.x * dt * 6; s.vz += w.gust.z * dt * 6; }
     s.x += s.vx * dt; s.z += s.vz * dt; const sp = hyp(s.vx, s.vz); if (sp > 0.5) s.dir = turn(s.dir, Math.atan2(s.vx, s.vz), 9 * dt);
-    if (sp > 3.5) { const cap = s.k === 'kuro' ? 10 * s.g : capOf(s) * 0.5; if (s.q < cap) s.q += KINDS[s.k].cap > 1e6 ? 0.2 * dt * s.g : KINDS[s.k].cap * s.g * 0.05 * dt; }
+    if (sp > 3.5) { const cap = s.k === 'kuro' ? 10 * s.g : capOf(s) * 0.5; if (s.q < cap) s.q += KINDS[s.k].cap > 1e6 ? 0.2 * dt * s.g : KINDS[s.k].cap * s.g * 0.05 * (w.W.run ?? 1) * dt; }
     wall(w, s, 0.42); s.y = gy(w, s.x, s.z);
   }
   // 重なりをほどく（歩いている羊だけ）
@@ -201,24 +203,24 @@ export const turn = (a, b, m) => { let d = (b - a) % TAU; if (d > Math.PI) d -= 
 function cloudStep(w, dt) {
   for (const c of w.clouds) {
     c.t += dt; c.hurt = Math.max(0, c.hurt - dt * 1.5);
-    if (c.boss) { const a = (w.t - BOSS_AT) * 0.09 + c.a; const tx = Math.cos(a) * 11; const tz = Math.sin(a) * 11; const dx = tx - c.x; const dz = tz - c.z; const d = hyp(dx, dz) || 1; const v = Math.min(d, 4.2); c.x += (dx / d) * v * dt; c.z += (dz / d) * v * dt; continue; }
+    if (c.boss) { const a = (w.t - w.bossAt) * 0.09 + c.a; const tx = Math.cos(a) * 11; const tz = Math.sin(a) * 11; const dx = tx - c.x; const dz = tz - c.z; const d = hyp(dx, dz) || 1; const v = Math.min(d, 4.2); c.x += (dx / d) * v * dt; c.z += (dz / d) * v * dt; continue; }
     if (!c.dead) { c.x += c.vx * dt; c.z += c.vz * dt; }
   }
-  w.clouds = w.clouds.filter((c) => c.boss || c.dead || hyp(c.x, c.z) < w.pl.R + 14);
-  if (w.t >= w.nextNiji && w.t < LEN - 20) { w.nextNiji += 32; cloud(w, { k: 'niji', tier: 1 }); } // にじは、昼すぎから必ず来る
+  w.clouds = w.clouds.filter((c) => c.boss || c.dead || hyp(c.x, c.z) < w.pl.R + 14 || c.x * c.vx + c.z * c.vz < 0); // 出ていく雲だけ消す
+  if (w.t >= w.nextNiji && w.t < LEN - 20) { w.nextNiji += w.W.niji?.[1] ?? 32; cloud(w, { k: 'niji', tier: 1 }); } // にじは、昼すぎから必ず来る
   w.nextCloud -= dt; const live = w.clouds.reduce((n, c) => n + (c.dead || c.boss ? 0 : 1), 0);
-  if (w.nextCloud <= 0 && live < 11 && w.t < LEN - 12) { w.nextCloud = live < 6 ? 1.6 : 3; const c = cloud(w); if (live < 4) { const k = rnd(w, 0.3, 0.6); c.x += Math.sign(c.vx) * Math.abs(c.vx / hyp(c.vx, c.vz)) * w.pl.R * k; c.z += (c.vz / hyp(c.vx, c.vz)) * w.pl.R * k; } }
-  if (!w.boss && w.t >= BOSS_AT) { const a = rnd(w, 0, TAU); w.boss = { id: w.id++, boss: true, k: 'nyudo', tier: 3, R: 12, n: 4, shell: 0, a, x: Math.cos(a) * (w.pl.R + 22), z: Math.sin(a) * (w.pl.R + 22), y: 20, vx: 0, vz: 0, t: 0, hurt: 0, dead: false, need: w.pl.boss[0], need0: w.pl.boss[0] }; w.clouds.push(w.boss); w.nextStrike = 13; w.ev.push({ e: 'boss' }); }
+  if (w.nextCloud <= 0 && live < 11 && w.t < LEN - 12) { w.nextCloud = live < 6 ? 1.6 : 3; const c = cloud(w); if (w.W.flock) { w.nextCloud *= 4.6; for (let i = 1; i < w.W.flock; i++) { const a = (i / (w.W.flock - 1)) * TAU + c.id; const q = cloud(w, { tier: i % 2, x: c.x + Math.cos(a) * 8.5, z: c.z + Math.sin(a) * 8.5 }); q.vx = c.vx; q.vz = c.vz; } } if (live < 4 && !w.W.flock) { const k = rnd(w, 0.3, 0.6); c.x += Math.sign(c.vx) * Math.abs(c.vx / hyp(c.vx, c.vz)) * w.pl.R * k; c.z += (c.vz / hyp(c.vx, c.vz)) * w.pl.R * k; } }
+  if (!w.boss && w.t >= w.bossAt) { const a = rnd(w, 0, TAU); w.boss = { id: w.id++, boss: true, k: 'nyudo', tier: 3, R: 12, n: 4, shell: 0, a, x: Math.cos(a) * (w.pl.R + 22), z: Math.sin(a) * (w.pl.R + 22), y: 20, vx: 0, vz: 0, t: 0, hurt: 0, dead: false, need: w.pl.boss[0], need0: w.pl.boss[0] }; w.clouds.push(w.boss); if (!w.W.mark) w.nextStrike = 13; w.ev.push({ e: 'boss' }); }
 }
 function skyStep(w, dt) {
-  if (w.boss) { w.nextStrike -= dt; if (w.nextStrike <= 0 && w.t < LEN - 3) { w.nextStrike = 5.2; const a = rnd(w, 0, TAU); const d = rnd(w, 1.5, 8); const x = w.G.x + Math.cos(a) * d; const z = w.G.z + Math.sin(a) * d; w.strikes.push({ x, z, r: 3.3, t: 1.7 }); w.ev.push({ e: 'mark', x, z }); } }
+  if (w.nextStrike < 1e8) { w.nextStrike -= dt; if (w.nextStrike <= 0 && w.t < LEN - 3) { w.nextStrike = w.boss ? 5.2 : w.W.mark?.[1] ?? 5.2; const a = rnd(w, 0, TAU); const d = rnd(w, 1.5, 8); const x = w.G.x + Math.cos(a) * d; const z = w.G.z + Math.sin(a) * d; w.strikes.push({ x, z, r: 3.3, t: 1.7 }); w.ev.push({ e: 'mark', x, z }); } }
   for (const s of w.strikes) { s.t -= dt; if (s.t <= 0) { let n = 0; for (const q of w.sheep) if (q.m !== 'held' && hyp(q.x - s.x, q.z - s.z) < s.r) { n++; q.q = Math.max(q.q, (KINDS[q.k].base ?? KINDS[q.k].cap) * q.g * 2.5); } if (w.hold && w.mode === 'hold' && hyp(w.C.x - s.x, w.C.z - s.z) < s.r + 0.6) { w.hold.wob += 0.18; } w.ev.push({ e: 'thunder', x: s.x, z: s.z, n }); } }
   w.strikes = w.strikes.filter((s) => s.t > 0);
   if (w.pl.gust) { w.nextGust -= dt; if (w.nextGust <= 0) { w.nextGust = 21; const a = (w.pl.wind[0] * Math.PI) / 180; w.gust = { x: Math.cos(a), z: Math.sin(a), wait: 1.8, t: 0 }; w.ev.push({ e: 'gustwarn' }); } if (w.gust) { if (w.gust.wait > 0) { w.gust.wait -= dt; if (w.gust.wait <= 0) { w.gust.t = 3.4; w.ev.push({ e: 'gust' }); } } else { w.gust.t -= dt; if (w.gust.t <= 0) w.gust = null; } } }
 }
 
 function wolfStep(w, dt) {
-  w.nextWolf -= dt; if (w.nextWolf <= 0 && w.wolves.length < 3 && w.t < LEN - 15) { w.nextWolf = 19; const a = rnd(w, 0, TAU); const x = Math.cos(a) * (w.pl.R - 1); const z = Math.sin(a) * (w.pl.R - 1); w.wolves.push({ id: w.id++, x, z, y: gy(w, x, z), vx: 0, vz: 0, dir: a, m: 'prowl', t: 0, wait: rnd(w, 4, 8), side: rnd(w) < 0.5 ? 1 : -1, prey: 0 }); w.ev.push({ e: 'wolf', x, z }); }
+  w.nextWolf -= dt; if (w.nextWolf <= 0 && w.wolves.length < (w.W.wolf?.[2] ?? 3) && w.t < LEN - 15) { w.nextWolf = w.W.wolf?.[1] ?? 19; const a = rnd(w, 0, TAU); const x = Math.cos(a) * (w.pl.R - 1); const z = Math.sin(a) * (w.pl.R - 1); w.wolves.push({ id: w.id++, x, z, y: gy(w, x, z), vx: 0, vz: 0, dir: a, m: 'prowl', t: 0, wait: rnd(w, 4, 8), side: rnd(w) < 0.5 ? 1 : -1, prey: 0 }); w.ev.push({ e: 'wolf', x, z }); }
   const d = w.dog;
   for (const q of w.wolves) {
     q.t += dt; let tx = q.x; let tz = q.z; let v = 0; const flockR = 0.66 * Math.sqrt(w.sheep.length); const near = hyp(q.x - d.x, q.z - d.z);

@@ -7,7 +7,7 @@ export const SKILLS = {
   normal: { want: 0.5, greed: 0.35, full: 0.75, lag: 0.45, slip: 0.18, wolf: 0.6, over: 1.2 },
   greedy: { want: 0, greed: 0.7, full: 0.97, lag: 0.3, slip: 0.12, wolf: 0.6, over: 1.2 }, // 種類は見ない・満タンまで積む
   picky: { want: 1, greed: 0.05, full: 0.35, lag: 0.3, slip: 0.12, wolf: 0.6, over: 1 }, // 種類は選ぶ・すぐ離す
-  keen: { want: 1, greed: 0.7, full: 0.97, lag: 0.25, slip: 0.08, wolf: 1, over: 1.2, lure: true },
+  keen: { want: 0.45, greed: 0.3, full: 0.6, lag: 0.25, slip: 0.08, wolf: 1, over: 1.1, multi: 0.35, end: 0.5 }, // 近くに雲が集まった所を選び、足りたら離す。終わりだけ欲ばる
 };
 const VALUE = { siro: 1, ame: 2, inazuma: 1.8, yuyake: 3.5, niji: 8, kuro: 1.8, kiri: 3.5, hoshi: 3.5, suji: 2.5, yuki: 2.5, nyudo: 4 };
 export function makeBot(name, seed = 1, only = null) {
@@ -19,7 +19,7 @@ export function makeBot(name, seed = 1, only = null) {
       const c = under(w); const h = w.hold; const pv = preview(w); const full = h.list.reduce((n, s) => n + (isFull(s) ? 1 : 0), 0) / h.list.length; const last = w.t > 262;
       const ratio = h.lay.layers / h.safe; const near = w.wolves.some((q) => Math.hypot(q.x - w.C.x, q.z - w.C.z) < 7);
       if (!c) { const g = w.clouds.find((q) => q.id === goal && !q.dead); if (g && h.t < 5) { const dx = g.x - w.C.x; const dz = g.z - w.C.z; const d = Math.hypot(dx, dz) || 1; return { x: dx / d, z: dz / d, hold: h.wob < 0.7 }; } return inp; }
-      const enough = pv.volts >= c.need * K.over && h.t > 1.2 && full >= K.full; const limit = h.wob > K.greed + 0.12;
+      const enough = pv.volts >= c.need * K.over && h.t > 1.2 && full >= K.full; const limit = h.wob > (last && K.end ? K.end : K.greed) + 0.12;
       const wait = K.lure && w.wolves.length && !near && h.wob < 0.3 && h.t < 6;
       if (rel > 0) { rel -= DT; return rel <= 0 ? inp : { ...inp, hold: true }; }
       if (((enough && !c.boss && !last) || limit) && !wait) rel = K.lag * 0.5 + 0.02;
@@ -30,7 +30,7 @@ export function makeBot(name, seed = 1, only = null) {
     let g = w.clouds.find((q) => q.id === goal && !q.dead);
     if (!g || think <= 0) {
       think = 2.5 + K.lag; const pow = last * 1.5; let b = -1e9; g = null;
-      for (const c of w.clouds) { if (c.dead || Math.hypot(c.x, c.z) > w.pl.R + 1) continue; const d = Math.hypot(c.x - w.G.x, c.z - w.G.z); const reach = c.need <= pow ? 1 : c.need <= pow * 4 ? 0.45 : 0.06; const val = (only ? (c.k === only ? 3 : 0.4) : 1 + K.want * (VALUE[c.k] - 1)) * (c.n ** (0.4 + K.want * 0.5)) * reach * (c.boss ? 9 : 1); const sc = val / (5 + d) + r() * 0.02 * (1 - K.want); if (sc > b) { b = sc; g = c; } }
+      for (const c of w.clouds) { if (c.dead || Math.hypot(c.x, c.z) > w.pl.R + 1) continue; const d = Math.hypot(c.x - w.G.x, c.z - w.G.z); const reach = c.need <= pow ? 1 : c.need <= pow * 4 ? 0.45 : 0.06; const val = (only ? (c.k === only ? 3 : 0.4) : 1 + K.want * (VALUE[c.k] - 1)) * (c.n ** (0.4 + K.want * 0.5)) * reach * (c.boss ? 9 : 1); const mul = K.multi ? 1 + K.multi * Math.min(5, w.clouds.reduce((n, q) => n + (q !== c && !q.dead && Math.hypot(q.x - c.x, q.z - c.z) < 16 ? 1 : 0), 0)) : 1; const sc = (val * mul) / (5 + d) + r() * 0.02 * (1 - K.want); if (sc > b) { b = sc; g = c; } }
       goal = g?.id ?? null; const a = r() * 6.28; off = [Math.cos(a) * K.slip, Math.sin(a) * K.slip];
     }
     if (!g) return inp;

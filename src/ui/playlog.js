@@ -74,7 +74,7 @@ export function startPlaylog() {
 
 export function exportPlaylog() {
   keep();
-  const data = { game: ID, version: VERSION, start: new Date(t0).toISOString(), cols: ['ミリ秒', '種類', '画面', '何'], log };
+  const data = { game: ID, version: VERSION, start: new Date(t0).toISOString(), cols: ['ミリ秒', '種類', '画面', '何'], log, runs: (() => { try { return JSON.parse(localStorage.getItem(`${ID}-runs`) || '[]'); } catch { return []; } })() }; // runs：最近10回の、種と入力の列（tools/replay.mjs で組み立て直す）
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
   a.download = `${ID}-操作の記録.json`;

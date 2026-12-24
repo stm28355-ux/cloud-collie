@@ -1,6 +1,6 @@
 // 画面の入口：読み込み → 題名（うしろでボットが遊ぶ）→ 地図 → 遊ぶ → 記念写真。
 // 世界は 1/60 秒ずつ進め、描く時は残りの時間だけ先へずらす。入力は番号に直して残す（同じ回を組み立て直せる）。
-import { newRun, step, DT, LEN, BOSS_AT, power, under, preview, shellNeed } from '../core/sim.js';
+import { newRun, step, DT, LEN, power, under, preview, shellNeed } from '../core/sim.js';
 import { makeBot } from '../core/bot.js';
 import { newMeta, finish, togglePen, opened, SAVE_VERSION } from '../core/meta.js';
 import { DOGS } from '../core/sim.js';
@@ -18,7 +18,8 @@ import * as page from './pages.js';
 import { openDialog, closeDialog, dialogOpen, setDialogFace } from './dialog.js';
 import { startPlaylog, exportPlaylog, note, focusStart, focusEnd } from './playlog.js';
 import { big } from './format.js';
-import { KIND } from './words.js';
+import { KIND, SKY } from './words.js';
+import { weather } from './art.js';
 
 let m = store.load() ?? newMeta(); let rec = store.loadRecords(); const settings = { shake: true, low: null, buzz: true, ...store.loadSettings() }; snd.setAudio(settings);
 const view = new View(document.getElementById('cv')); let P = {}; let mode = 'load'; let w = null; let bot = null; let acc = 0; let pw = 0; let pwT = 0; let stopT = 0; let slow = 0; let photo = null; let snap = 0; let codes = []; let last = null; let paused = false; let focusSheep = null; let hint = {}; let idle = 0; let overT = 0;
@@ -28,8 +29,8 @@ const setMode = (n) => { mode = n; document.body.dataset.screen = n; document.bo
 
 // ---- 遊ぶ ----
 function begin(o = {}) {
-  closeDialog('go'); page.$page.innerHTML = ''; const seed = o.seed ?? (Date.now() % 1e6) + 1; w = newRun({ place: o.place ?? m.place, seed, party: o.party ?? m.pen, dog: o.dog ?? m.dog }); bot = null; codes = []; photo = null; snap = 0; acc = 0; pw = power(w); stopT = slow = overT = 0; hint = {}; paused = false; view.free = null; view.world(w); hud.reset(); setMode('play'); snd.setMusic('morning'); snd.play('go');
-  if (!TEST) focusStart('一日', `${w.place}:${seed}:${w.dogK}:${m.pen.join('.') || '-'}`);
+  closeDialog('go'); page.$page.innerHTML = ''; const seed = o.seed ?? (Date.now() % 1e6) + 1; w = newRun({ place: o.place ?? m.place, seed, party: o.party ?? m.pen, dog: o.dog ?? m.dog, sky: o.sky ?? page.skyOf(m, o.place ?? m.place) }); bot = null; codes = []; photo = null; snap = 0; acc = 0; pw = power(w); stopT = slow = overT = 0; hint = {}; paused = false; view.free = null; view.world(w); hud.reset(); setMode('play'); snd.setMusic('morning'); snd.play('go');
+  if (!TEST) focusStart('一日', `${w.place}:${w.sky}:${seed}:${w.dogK}:${m.pen.join('.') || '-'}`);
 }
 function attract() { w = newRun({ place: m.place, seed: 7, party: ['ame', 'inazuma', 'suji', 'niji'], dog: m.dog }); bot = makeBot('keen', 3); for (let i = 0; i < 34 * 60; i++) { step(w, bot(w)); w.ev.length = 0; } view.free = null; view.world(w); acc = 0; }
 function toTitle() { hud.reset(); if (!bot || mode === 'result') attract(); setMode('title'); page.title(P, m); snd.setMusic('title'); }
@@ -37,10 +38,10 @@ function toMap() { hud.reset(); if (!bot) attract(); setMode('map'); page.map(P,
 function depart() { if (!m.runs) return begin(); toMap(); }
 function end() {
   const r = finish(m, w); m = r.meta; for (const k of ['pops', 'wolvesIn', 'shots']) store.addCount(rec, k, r.st[k]); for (const k of ['best', 'maxStep', 'maxN', 'maxChain']) store.setMax(rec, k, r.st[k]); rec.laps.push({ p: w.place, d: w.dogK, best: r.st.best }); rec.laps = rec.laps.slice(-40); persist(); keepRun(r);
-  if (!TEST) focusEnd('一日', '終わり', `${r.st.best}:${r.st.maxStep}段:${r.st.maxN}匹`); last = r; setMode('result'); page.result(P, r, w, photo); view.free = nightCam; snd.setMusic('night'); r.got.forEach((i, j) => setTimeout(() => mode === 'result' && snd.play('stamp', { n: j }), 900 + j * 420)); hud.reset();
+  if (!TEST) focusEnd('一日', '終わり', `${r.st.best}:${r.st.maxStep}段:${r.st.maxN}匹`); last = { ...r, place: w.place }; setMode('result'); page.result(P, r, w, photo); view.free = nightCam; snd.setMusic('night'); r.got.forEach((i, j) => setTimeout(() => mode === 'result' && snd.play('stamp', { n: j }), 900 + j * 420)); hud.reset();
 }
 // 操作の列（番号×続いたコマ数）。最近10回ぶん。操作の記録と一緒に書き出す
-function keepRun(r) { if (TEST) return; try { const L = JSON.parse(localStorage.getItem('cloud-collie-runs') || '[]'); L.push({ at: Date.now(), v: VERSION, place: w.place, seed: w.seed, dog: w.dogK, pen: w.party ?? m.pen, best: r.st.best, in: codes.map(([c, n]) => `${c}x${n}`).join(' ') }); while (L.length > 10) L.shift(); localStorage.setItem('cloud-collie-runs', JSON.stringify(L)); } catch { /* いっぱい */ } }
+function keepRun(r) { if (TEST) return; try { const L = JSON.parse(localStorage.getItem('cloud-collie-runs') || '[]'); L.push({ at: Date.now(), v: VERSION, place: w.place, seed: w.seed, dog: w.dogK, sky: w.sky, pen: w.party, best: r.st.best, in: codes.map(([c, n]) => `${c}x${n}`).join(' ') }); while (L.length > 10) L.shift(); localStorage.setItem('cloud-collie-runs', JSON.stringify(L)); } catch { /* いっぱい */ } }
 const nightCam = (v, dt) => { v.nt = (v.nt ?? 0) + dt; const c = v.cam; const a = v.yaw + v.nt * 0.06; const h = v.land.pl.h; const gx = w.G.x; const gz = w.G.z; const d = v.tall ? 17 : 14; const y = h(gx, gz); v.at.set(gx, y + 1.2, gz); c.position.set(gx + Math.sin(a) * d, Math.max(y + 4.5, h(gx + Math.sin(a) * d, gz + Math.cos(a) * d) + 1.2), gz + Math.cos(a) * d); c.lookAt(gx, y + 2.6, gz); c.updateMatrixWorld(); };
 
 // 起きたこと → 音・札・揺れ
@@ -62,7 +63,7 @@ function happen(e) {
 const KEYS = { keys: ['WASD', 'Space'], pad: ['左スティック', 'A'], touch: ['左の指', '右の指'] };
 function guide(dt) {
   const d = KEYS[input.state.device] ?? KEYS.keys; const t = m.tut; const first = !t.done; const c = under(w, w.dog.x, w.dog.z);
-  if (w.t < 1.2) { hud.sign('start', first ? '' : '<b>おはよう！</b>'); return; }
+  if (w.t < (first ? 1.2 : 3.2)) { hud.sign('start', first ? '' : w.sky === 'hare' ? '<b>おはよう！</b>' : `${weather(w.sky)}<b>${SKY[w.sky][0]}。</b>${SKY[w.sky][1]}`); return; }
   if (w.t > LEN - 20 && w.t < LEN - 14) { hud.sign('last', '<b>もうすぐ日がかわる</b>'); return; }
   if (first) {
     if (w.mode === 'hold') { const v = w.pv?.volts ?? 0; const cl = under(w); const go = (cl && v >= cl.need) || w.hold.wob > 0.35; hud.sign(go ? 'let' : 'grow', go ? '<b>はなす！</b>' : '<b>そのまま押しつづける</b>'); return; }
@@ -91,7 +92,7 @@ function frame(ms) {
   if (snap > 0) { snap -= real; if (snap <= 0) shoot(); }
   if (mode === 'play') {
     hud.update(real, w, view, pw); hud.touch(input.stick, w.mode === 'hold', input.state.device === 'touch'); if (!bot) guide(real); const h = w.mode === 'hold'; const pv = h ? preview(w) : null; const fill = h ? w.hold.list.reduce((a, s) => a + Math.min(1, s.q / ((KINDS[s.k].base ?? KINDS[s.k].cap) * s.g)), 0) / w.hold.list.length : 0; snd.charge(h, h ? Math.min(1, fill * 0.7 + pv.step * 0.018) : 0, h && w.hold.lay.layers > Math.floor(w.hold.safe)); if (h && fill > 0.97 && !w.hold.rang) { w.hold.rang = 1; snd.play('full'); }
-    snd.setMusic(w.t > BOSS_AT ? 'storm' : w.t > 165 ? 'eve' : w.t > 60 ? 'day' : 'morning'); if (overT > 0) { overT -= real; if (overT <= 0) end(); }
+    snd.setMusic(w.t > w.bossAt && (w.t < w.bossAt + 40 || w.t > 226) ? 'storm' : w.t > 165 ? 'eve' : w.t > 60 ? 'day' : 'morning'); if (overT > 0) { overT -= real; if (overT <= 0) end(); }
   }
   snd.tick(); rec.playSec += real;
   // 重い機械では、影と細かさを落とす（自分で「軽い」を選んだ時はそのまま）
@@ -122,18 +123,18 @@ function openSettings() {
 const again = (fn) => { snd.wake(); snd.play('tap'); fn(); };
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-act]'); if (!b || b.disabled) return; const a = b.dataset.act; const [k, v] = a.split(':');
-  if (a === 'depart') again(depart); else if (a === 'map') again(() => { focusSheep = null; toMap(); }); else if (a === 'go') again(() => begin()); else if (a === 'again') again(() => begin({ place: w.place })); else if (a === 'title') again(toTitle); else if (a === 'help') again(help); else if (a === 'settings') again(openSettings); else if (a === 'pause') again(pause); else if (a === 'close2') again(() => closeDialog('go'));
-  else if (k === 'place') again(() => { focusSheep = null; if (opened(m, 'place', v) && m.place !== v) { m = { ...m, place: v }; persist(); attract(); } keepScroll(() => page.map(P, m)); }); else if (k === 'dog') again(() => { focusSheep = null; if (opened(m, 'dog', v) && m.dog !== v) { setDog(v); return; } keepScroll(() => page.map(P, m)); }); else if (k === 'sheep') again(() => { focusSheep = v; m = togglePen(m, v); persist(); keepScroll(() => page.map(P, m, v)); });
+  if (a === 'depart') again(depart); else if (a === 'map') again(() => { focusSheep = null; toMap(); }); else if (a === 'go') again(() => begin()); else if (a === 'again') again(() => begin({ place: last?.place ?? m.place })); else if (a === 'title') again(toTitle); else if (a === 'help') again(help); else if (a === 'settings') again(openSettings); else if (a === 'pause') again(pause); else if (a === 'close2') again(() => closeDialog('go'));
+  else if (k === 'place') again(() => { focusSheep = null; if (opened(m, 'place', v) && m.place !== v) { m = { ...m, place: v }; persist(); attract(); } keepScroll(() => page.map(P, m)); }); else if (k === 'dog') again(() => { focusSheep = null; if (opened(m, 'dog', v) && m.dog !== v) { setDog(v); return; } keepScroll(() => page.map(P, m, null, true)); }); else if (k === 'sheep') again(() => { focusSheep = v; m = togglePen(m, v); persist(); keepScroll(() => page.map(P, m, v)); });
 });
 function keepScroll(fn) { const s = page.$page.querySelector('#map')?.scrollTop ?? 0; const f = page.$page.querySelector('.flock')?.scrollLeft ?? 0; fn(); const q = page.$page.querySelector('#map'); if (q) q.scrollTop = s; const g = page.$page.querySelector('.flock'); if (g) g.scrollLeft = f; }
-function setDog(v) { m = { ...m, dog: v }; persist(); snd.play('bark', { dog: v }); w.dogK = v; w.D = DOGS[v]; attract(); keepScroll(() => page.map(P, m)); }
+function setDog(v) { m = { ...m, dog: v }; persist(); snd.play('bark', { dog: v }); w.dogK = v; w.D = DOGS[v]; attract(); keepScroll(() => page.map(P, m, null, true)); }
 addEventListener('keydown', (e) => { if (e.code === 'Escape') { if (mode === 'play' && !dialogOpen() && performance.now() - escT > 80) pause(); } if (e.repeat || dialogOpen()) return; if ((e.code === 'Space' || e.code === 'Enter') && !e.target.closest?.('button')) { const b = page.$page.querySelector('.way.big'); if (b && mode !== 'play' && performance.now() - shownAt > 350) { e.preventDefault(); b.click(); } } });
 let escT = 0; let shownAt = 0; new MutationObserver(() => { if (!document.body.dataset.dialog) escT = performance.now(); }).observe(document.body, { attributes: true, attributeFilter: ['data-dialog'] }); new MutationObserver(() => { shownAt = performance.now(); }).observe(page.$page, { childList: true });
 input.on.any = () => snd.wake(); input.on.menu = () => (dialogOpen() ? closeDialog('pad') : pause()); addEventListener('pointerdown', () => snd.wake(), { capture: true, once: false });
 addEventListener('resize', () => view.resize()); document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play' && !dialogOpen() && !TEST) pause(); });
 
 // ---- 確かめの場面 ----
-const demo = (t, o = {}) => { w = newRun({ place: o.place ?? 'hinata', seed: o.seed ?? 1, party: o.party ?? ['suji', 'inazuma'], dog: o.dog ?? 'collie' }); const b = makeBot(o.skill ?? 'keen', 1); let g = 0; while (w.t < t && g++ < 2e4) { step(w, b(w)); w.ev.length = 0; } while (o.until && !o.until(w) && g++ < 4e4) { step(w, b(w)); w.ev.length = 0; } page.$page.innerHTML = ''; view.free = null; view.world(w); if (w.mode !== 'free') { view.at.set(w.C.x, w.pl.h(w.C.x, w.C.z) + 4, w.C.z); view.dist = 17; view.pitch = 0.05; } bot = b; setMode('play'); hud.reset(); m.tut = { done: 1 }; paused = !!o.freeze; for (let i = 0; i < 50; i++) { if (i < 6) { step(w, b(w)); for (const e of w.ev) view.event(e, w); w.ev.length = 0; } pw = power(w); view.power = pw; view.frame(DT * (i < 6 ? 1 : 2), i < 6 ? w : w); } hud.update(0.1, w, view, pw); };
+const demo = (t, o = {}) => { w = newRun({ place: o.place ?? 'hinata', seed: o.seed ?? 1, party: o.party ?? ['suji', 'inazuma'], dog: o.dog ?? 'collie', sky: o.sky ?? 'hare' }); const b = makeBot(o.skill ?? 'keen', 1); let g = 0; while (w.t < t && g++ < 2e4) { step(w, b(w)); w.ev.length = 0; } while (o.until && !o.until(w) && g++ < 4e4) { step(w, b(w)); w.ev.length = 0; } page.$page.innerHTML = ''; view.free = null; view.world(w); if (w.mode !== 'free') { view.at.set(w.C.x, w.pl.h(w.C.x, w.C.z) + 4, w.C.z); view.dist = 17; view.pitch = 0.05; } bot = b; setMode('play'); hud.reset(); m.tut = { done: 1 }; paused = !!o.freeze; for (let i = 0; i < 50; i++) { if (i < 6) { step(w, b(w)); for (const e of w.ev) view.event(e, w); w.ev.length = 0; } pw = power(w); view.power = pw; view.frame(DT * (i < 6 ? 1 : 2), i < 6 ? w : w); } hud.update(0.1, w, view, pw); };
 const rich = () => ({ ...newMeta(), runs: 23, badges: { hinata: [1, 1, 1], suribachi: [1, 1, 0], fusha: [1, 0, 0], koori: [0, 0, 0] }, best: { hinata: { best: 8.4e6 }, suribachi: { best: 3.1e7 }, fusha: { best: 9.9e5 } }, seen: { siro: 900, ame: 120, inazuma: 80, yuki: 12, kuro: 60, yuyake: 44, suji: 30, okami: 9, kiri: 8 }, pen: ['suji', 'inazuma'], tut: { done: 1 }, place: 'suribachi', dog: 'shiba' });
 scene('start', '題名', () => { m = newMeta(); toTitle(); });
 scene('play', '走っている所', () => demo(66, { until: (q) => q.mode === 'free' && q.t > 66.8 && Math.hypot(q.dog.vx, q.dog.vz) > 7, freeze: 1 }));

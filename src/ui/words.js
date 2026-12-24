@@ -21,6 +21,16 @@ export const PLACE = {
   fusha: ['風車の尾根', '風車のそばは、電気が早い。突風でゆれる'],
   koori: ['氷の肩', '雪山の上は、6段ぶん高い。坂はくずれやすい'],
 };
+export const SKY = {
+  hare: ['はれ', 'いつもの空'],
+  niji: ['にじの日', 'にじの雲が、朝から来る'],
+  mure: ['群れ雲の日', '雲が4つずつ固まって来る。続けて割れる'],
+  kaze: ['風の日', '雲が速い。走るだけで電気がたまる'],
+  kami: ['かみなりの日', '黄色い印が、朝から落ちる'],
+  okami: ['おおかみの日', 'おおかみが、つぎつぎ来る'],
+  nyudo: ['入道雲の日', '入道雲が、昼すぎに来る'],
+  dai: ['大きな雲の日', '大きい雲だけ。羊が5匹ずつふる'],
+};
 export const DOG = {
   collie: ['コリー', '群れをまとめるのがうまい'],
   shiba: ['しば', '足が速くて、早く積む'],
@@ -30,7 +40,7 @@ export const DOG = {
 const time = (a) => (a < 60 ? '朝' : a < 110 ? '昼' : a < 165 ? '昼すぎ' : a < 226 ? '夕方' : '夜');
 // 会える所：まだ会っていない羊にも出す
 export function whereIs(k) {
-  if (k === 'nyudo') return '夜の入道雲を割る';
+  if (k === 'nyudo') return '夜の入道雲を割る'; if (k === 'niji') return 'どこでも、昼すぎから。にじの日は朝から';
   if (k === 'okami') return 'おおかみを、塔のそばで感電させる';
   return PLACES.filter((p) => p.sky.some((s) => s[2] === k)).map((p) => `${PLACE[p.id][0]}の${time(p.sky.find((s) => s[2] === k)[0])}`).slice(0, 2).join('・');
 }
