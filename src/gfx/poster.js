@@ -15,7 +15,7 @@ export function poster({ rim = 0.35, glow = 0, vert = null, frag = null, uniform
       float ph(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}`)
       .replace('#include <opaque_fragment>', `
         float lum=dot(outgoingLight,vec3(.3,.59,.11))/max(.001,dot(diffuseColor.rgb,vec3(.3,.59,.11)));
-        outgoingLight=mix(outgoingLight,diffuseColor.rgb*uInk*1.5,(1.-smoothstep(.35,.95,lum))*.42);
+        vec3 shade=diffuseColor.rgb*mix(vec3(.86),uInk*1.75,.62); outgoingLight=mix(outgoingLight,shade,(1.-smoothstep(.45,1.,lum))*.72);
         float rf=pow(1.-saturate(dot(normal,normalize(vViewPosition))),3.);
         outgoingLight+=uRim*smoothstep(.32,.5,rf)*uRimK*.55;
         outgoingLight+=diffuseColor.rgb*uGlow+uFlash*vec3(1.,.95,.6);

@@ -1,0 +1,8 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;overflow:hidden}canvas{display:block;width:100vw;height:100vh}</style></head><body><canvas id="c"></canvas><script>window.__ready=false</script>
+<script type="module">
+// ボットが遊ぶ途中の絵：?place=hinata&seed=1&t=秒&dog=collie&skill=normal&until=hold|zap|pop|free
+import { View } from '../src/gfx/view.js'; import { newRun, step, DT, power } from '../src/core/sim.js'; import { makeBot } from '../src/core/bot.js';
+const P = new URLSearchParams(location.search); const g = (k, d) => P.get(k) ?? d; const w = newRun({ place: g('place', 'hinata'), seed: Number(g('seed', 1)), dog: g('dog', 'collie'), party: (g('party', '') || '').split(',').filter(Boolean) }); const bot = makeBot(g('skill', 'normal'), 1); const v = new View(document.getElementById('c')); await v.prepare(w.dogK); v.world(w); const T0 = Number(g('t', 0)); const un = g('until', ''); const more = Number(g('more', 0));
+let hit = false; const run = (n, draw) => { for (let i = 0; i < n; i++) { step(w, bot(w)); for (const e of w.ev) { v.event(e, w); if (un === 'pop' && e.e === 'pop' && w.t > T0) hit = true; } w.ev.length = 0; } if (draw) { v.power = power(w); v.frame(DT * n, w); } };
+while (w.t < T0 - 6 && !w.over) run(1, false); while (w.t < T0) run(2, true); let gd = 0; while (un && gd++ < 1800) { run(1, true); if ((un === 'hold' && w.mode === 'hold' && w.hold.t > Number(g('ht', 2.2))) || (un === 'zap' && w.mode === 'zap' && w.zap.t > w.zap.dur * .6) || (un === 'free' && w.mode === 'free' && !w.cool && !w.lookUp) || hit) break; } for (let i = 0; i < more; i++) run(1, true); window.__v = v; window.__w = w; window.__ready = true;
+</script></body></html>

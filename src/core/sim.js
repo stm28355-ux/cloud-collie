@@ -235,3 +235,10 @@ function wolfStep(w, dt) {
   w.wolves = w.wolves.filter((q) => !q.gone);
 }
 function flee(w, q) { if (q.m === 'flee') return; q.m = 'flee'; w.ev.push({ e: 'shoo', x: q.x, z: q.z }); }
+// いまの群れで、くずれない高さまで積んで満タンにした時の力（雲に届くかの目安。影のふちの色と下の数字が使う）
+export function power(w) {
+  const list = [...w.sheep].filter((s) => s.m !== 'held').sort(bySlot); const n = midN(list); if (list.length < 2) return 0; const at = w.hold ? w.C : w.G; const env = { slope: slopeAt(w, at.x, at.z), bowl: bowl(w.pl, at.x, at.z) }; let b = firstBase(n); let guard = 0;
+  while (guard++ < 60) { const nb = nextBase(n, b); if (!nb || Math.ceil(n / nb) > safeOf(nb, list, env) + w.D.safe) break; b = nb; }
+  const lay = layout(list.map((s) => ({ id: s.id, k: s.k, q: s.k === 'kuro' ? Math.max(s.q, 14 * s.g) : s.k === 'hoshi' ? Math.max(s.q, capOf(s) * 0.4) : capOf(s) })), b);
+  return chain(lay.slots, hillAt(w, at.x, at.z), 0).volts;
+}
