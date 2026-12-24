@@ -1,3 +1,3 @@
-// 保存の形の番号（store.js が使う）。遊びの決まりは sim.js・stack.js・kinds.js・places.js
-export const SAVE_VERSION = 1;
+// 心臓部のまとめ（画面・ボット・テストは、ここか各ファイルから読む）
+export { SAVE_VERSION } from './meta.js';
 export * from './sim.js';

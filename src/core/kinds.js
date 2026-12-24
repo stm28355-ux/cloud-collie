@@ -15,7 +15,10 @@ export const KINDS = {
   suji: { w: 11, cap: 8, rate: 1, r: 0.42, size: 1 }, // 首の長いアルパカ。てっぺんに5匹まで1列に立ち、1匹で1段
 };
 export const ORDER = Object.keys(KINDS);
-export const GROW = 1.09; export const GROW_SIRO = 1.13; // 打つたびに、ためられる量がのびる
+export const GROW = 1.03; export const GROW_SIRO = 1.05; // 雲が1つはじけるたびに、群れの毛（ためられる電気）がのびる。しろは塔にいる時に多くのびる
+export const FEAR = 0.1; // もじゃおおかみ1匹ごとに、みんなのたまる速さ
 export const FULL = 3.2; // ふつうの羊が満タンになるまでの秒
-export const NIJI = 0.12; // にじ1匹×種類1つごとの倍率
+export const NIJI = 0.05;
+export const YUKI = 0.9; // ゆきの数の平方根ごとに、くずれずに積める段
+export const RISK = 2; // 光る段1つは、何段ぶんに数えるか（1 = ふつう） // にじ1匹×種類1つごとの倍率
 export const SPIRE = 5;

@@ -1,5 +1,5 @@
 // 塔の形と、電気の計算。乱数なし。画面の先出し・ボット・本番が同じ関数を使う。
-import { KINDS, NIJI, SPIRE } from './kinds.js';
+import { KINDS, NIJI, SPIRE, YUKI, RISK } from './kinds.js';
 export const DH = 0.7; // 1段の高さ
 const TAU = Math.PI * 2;
 // b 匹を1段に並べる場所（羊の直径を1とした x, z）
@@ -30,20 +30,20 @@ export function layout(list, base) {
   tops.forEach((s, i) => { slots.push({ s, x: 0, z: 0, y: y + i * 1.0, layer: step + i }); });
   return { slots, layers: L, step: step + tops.length, top: y + tops.length, giants: giants.length };
 }
-export const safeOf = (base, list, { slope = 0, bowl = 0 } = {}) => (safeLayers(base) + list.filter((s) => s.k === 'nyudo').length + 0.28 * list.filter((s) => s.k === 'yuki').length) * (1 - 0.45 * Math.min(1, slope / 0.45)) * (1 + 0.3 * Math.min(1, Math.max(0, bowl)));
+export const safeOf = (base, list, { slope = 0, bowl = 0 } = {}) => (safeLayers(base) + list.filter((s) => s.k === 'nyudo').length + YUKI * Math.sqrt(list.reduce((n, s) => n + (s.k === 'yuki' ? s.n ?? 1 : 0), 0))) * (1 - 0.45 * Math.min(1, slope / 0.45)) * (1 + 0.3 * Math.min(1, Math.max(0, bowl)));
 // 電気の計算。下から上へ1匹ずつ足す。{ sum, mul, volts, steps }
 // risk：くずれずに積める段をこえた段の数（光る段。2つぶんに数える）
 export function chain(slots, extra = 0, risk = 0) {
-  const top = Math.max(0, ...slots.map((p) => p.s.q)); const kinds = new Set(slots.map((p) => p.s.k)).size;
+  const top = Math.max(0, ...slots.map((p) => p.s.q / (p.s.n ?? 1))); const kinds = new Set(slots.map((p) => p.s.k)).size;
   let sum = 0; let twice = 0; let niji = 0; const steps = [];
   for (const p of slots) {
-    const s = p.s; let add = s.k === 'kiri' ? Math.max(s.q, top) : s.q; let note = '';
+    const s = p.s; const c = s.n ?? 1; let add = s.k === 'kiri' ? Math.max(s.q, top * c) : s.q; let note = '';
     if (s.k === 'yuyake') { add *= p.layer + 1; note = 'high'; }
-    if (s.k === 'ame') twice += 2; else if (twice > 0) { twice--; add *= 2; note = 'twice'; }
-    if (s.k === 'niji') niji++;
+    if (s.k === 'ame') twice += 2 * c; else if (twice > 0) { twice--; add *= 2; note = 'twice'; }
+    if (s.k === 'niji') niji += c;
     sum += add; steps.push({ id: s.id, add, sum, note });
   }
-  const step = (slots.length ? Math.max(...slots.map((p) => p.layer + (KINDS[p.s.k].size ?? 1))) : 0) + extra + risk;
+  const step = (slots.length ? Math.max(...slots.map((p) => p.layer + (KINDS[p.s.k].size ?? 1))) : 0) + extra + risk * (RISK - 1);
   const mul = 1 + NIJI * kinds * niji;
   return { sum, step, mul, volts: Math.round(sum * step * mul), steps, kinds };
 }

@@ -2,14 +2,18 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#1f9fd0">
+<meta name="description" content="牧羊犬になって羊の群れを雲の下へ。押しつづけると羊が塔になり、離すと電気が雲へかけ上がる。朝から夜まで5分の3Dゲーム。">
 <title>Cloud Collie</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%2322a3c8'/><path d='M6 21a5 5 0 0 1 1-9 7 7 0 0 1 13-2 6 6 0 0 1 6 11z' fill='%23fff'/><path d='M17 13l-6 9h4l-2 7 8-10h-4l2-6z' fill='%23ffd21a'/></svg>">
 <link rel="stylesheet" href="style.css">
 </head>
-<!-- 仮の画面。骨組み（どこに何を置くか）は入れていない。docs/plan.md の「画面の顔」を決めてから、ここに描く。
-     決めたら data-face に一言を書く（none のまま 0.2.0 に上げるとテストが止める） -->
-<body data-screen="start" data-face="none">
-<div id="app"></div>
+<!-- 顔：旅のポスターの白いふちが外れると、3Dの空の島が画面ぜんぶになる。地図は1枚の登山地図、ボタンは黄色い道しるべ -->
+<body data-screen="load" data-face="poster">
+<canvas id="cv" aria-label="空の島の牧場"></canvas>
+<div id="hud" aria-hidden="true"></div>
+<div id="page"></div>
 <div id="dialog-root"></div>
 <script type="module" src="src/ui/main.js"></script>
 </body>

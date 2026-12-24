@@ -1,6 +1,6 @@
 // 心臓部。1/60 秒ずつ進む世界（画面なし・種つき）。同じ種と同じ入力なら、同じ結果になる。
 // 入力 inp = { x, z（進む向き・長さ1まで）, hold（押しているか） }。起きたことは w.ev に積む（画面と音が読む）。
-import { KINDS, GROW, GROW_SIRO, FULL, SPIRE } from './kinds.js';
+import { KINDS, GROW, GROW_SIRO, FULL, SPIRE, FEAR } from './kinds.js';
 import { layout, chain, firstBase, nextBase, safeOf, radius, DH } from './stack.js';
 import { placeOf, grad, bowl } from './places.js';
 import { rand } from './rng.js';
@@ -13,12 +13,12 @@ export const DOGS = {
 };
 const G9 = 20; const TAU = Math.PI * 2;
 const hyp = Math.hypot; const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
-const TIER = [{ m: 1, n: 2, R: 3.6 }, { m: 4.5, n: 3, R: 4.8 }, { m: 24, n: 5, R: 6.4 }];
-export const needAt = (t) => 55 * Math.exp(t / 36) * (1 + t / 55);
+const TIER = [{ m: 1, n: 2, R: 3.6 }, { m: 3.6, n: 3, R: 4.8 }, { m: 13, n: 5, R: 6.4 }];
+export const needAt = (t) => 55 * (1 + t / 14) ** 2.15;
 
 export function newRun({ place = 'hinata', seed = 1, party = [], dog = 'collie' } = {}) {
   const pl = placeOf(place);
-  const w = { v: 1, place: pl.id, pl, seed, rs: (seed * 7919 + 13) >>> 0, t: 0, mode: 'free', cool: 0, id: 1, dogK: dog, D: DOGS[dog] ?? DOGS.collie, dog: { x: 0, z: 3, y: 0, vx: 0, vz: 0, dir: Math.PI, a: 0 }, G: { x: 0, z: 0 }, C: { x: 0, z: 0 }, spin: 0, sheep: [], clouds: [], wolves: [], strikes: [], later: [], hold: null, zap: null, gust: null, boss: null, best: 0, sum: 0, shots: 0, pops: 0, maxStep: 0, maxChain: 0, wolvesIn: 0, topples: 0, lost: 0, extra: 0, kinds: {}, nextCloud: 5, nextWolf: pl.wolf, nextGust: 26, nextStrike: 0, over: false, ev: [], maxN: 0 };
+  const w = { v: 1, place: pl.id, pl, seed, rs: (seed * 7919 + 13) >>> 0, t: 0, mode: 'free', cool: 0, id: 1, dogK: dog, D: DOGS[dog] ?? DOGS.collie, dog: { x: 0, z: 3, y: 0, vx: 0, vz: 0, dir: Math.PI, a: 0 }, G: { x: 0, z: 0 }, C: { x: 0, z: 0 }, spin: 0, sheep: [], clouds: [], wolves: [], strikes: [], later: [], hold: null, zap: null, gust: null, boss: null, best: 0, sum: 0, shots: 0, pops: 0, maxStep: 0, maxChain: 0, wolvesIn: 0, topples: 0, lost: 0, extra: 0, kinds: {}, nextCloud: 5, nextWolf: pl.wolf, nextGust: 26, nextStrike: 0, over: false, ev: [], maxN: 0, wool: 1 };
   for (const k of ['siro', 'siro', 'siro', 'siro', 'siro', 'siro', ...party]) addSheep(w, k, { x: rnd(w, -3, 3), z: rnd(w, -3, 2), m: 'walk' });
   // 始めの空：すぐ近くに小さい雲、まわりに5つ
   cloud(w, { k: 'siro', tier: 0, x: 0.5, z: -8, slow: 0.35 });
@@ -31,12 +31,17 @@ const gy = (w, x, z) => w.pl.h(x, z);
 
 export function addSheep(w, k, o = {}) {
   w.kinds[k] = (w.kinds[k] ?? 0) + 1;
-  if (w.sheep.length >= MAXN) { w.extra++; for (const s of w.sheep) s.g *= 1.012; return null; } // 満員：みんなの毛がのびる
+  if (w.sheep.length >= MAXN) { // 満員：同じ種類の羊と1つになって、大きくなる（数の効き目はそのまま）
+    w.extra++; w.maxN = Math.max(w.maxN, w.sheep.length + w.extra); const small = (kk) => w.sheep.reduce((b, s) => (s.k === kk && s.m !== 'held' && (!b || s.n < b.n) ? s : b), null); const join = (a, g, n) => { a.g += g; a.n += n; };
+    const a = small(k); if (a) { join(a, w.wool, 1); w.ev.push({ e: 'merge', id: a.id, k }); return null; }
+    const cnt = {}; for (const s of w.sheep) cnt[s.k] = (cnt[s.k] ?? 0) + 1; const kk = Object.keys(cnt).sort((x, y) => cnt[y] - cnt[x])[0]; const out = w.sheep.findIndex((s) => s.k === kk && s.m === 'walk'); if (out < 0 || cnt[kk] < 2) return null; const [o1] = w.sheep.splice(out, 1); const b = small(kk); if (b) join(b, o1.g, o1.n);
+  }
   const x = o.x ?? 0; const z = o.z ?? 0;
-  const s = { id: w.id++, k, x, z, y: o.y ?? gy(w, x, z), vx: o.vx ?? 0, vy: o.vy ?? 0, vz: o.vz ?? 0, dir: rnd(w, 0, TAU), q: 0, g: 1, m: o.m ?? 'air', t: 0, hop: 1, slot: null, from: null, b: 0, ph: rnd(w) };
+  const s = { id: w.id++, k, x, z, y: o.y ?? gy(w, x, z), vx: o.vx ?? 0, vy: o.vy ?? 0, vz: o.vz ?? 0, dir: rnd(w, 0, TAU), q: 0, g: w.wool, n: 1, m: o.m ?? 'air', t: 0, hop: 1, slot: null, from: null, b: 0, ph: rnd(w) };
   w.sheep.push(s); w.maxN = Math.max(w.maxN, w.sheep.length + w.extra); return s;
 }
 export const capOf = (s) => (s.k === 'kuro' ? Infinity : KINDS[s.k].cap * s.g);
+export const isFull = (s) => s.q >= (KINDS[s.k].base ?? KINDS[s.k].cap) * s.g * 0.97;
 export function cloud(w, o = {}) {
   const wd = (w.pl.wind[0] * Math.PI) / 180; const sp = w.pl.wind[1] * rnd(w, 0.7, 1.25) * (o.slow ?? 1);
   const tier = o.tier ?? (rnd(w) < 0.5 ? 0 : rnd(w) < 0.68 ? 1 : 2); const T = TIER[tier];
@@ -89,9 +94,9 @@ const bySlot = (a, b) => KINDS[a.k].w - KINDS[b.k].w || a.id - b.id;
 function startHold(w) {
   const near = w.sheep.filter((s) => (s.m === 'walk' || s.m === 'roll') && hyp(s.x - w.G.x, s.z - w.G.z) < 5 + 0.9 * Math.sqrt(w.sheep.length));
   if (near.length < 2) return;
-  w.mode = 'hold'; w.C.x = w.G.x; w.C.z = w.G.z; const list = near.sort(bySlot);
+  w.mode = 'hold'; w.C.x = w.dog.x; w.C.z = w.dog.z; wall(w, w.C, 1); const list = near.sort(bySlot);
   w.hold = { t: 0, st: 0, join: 0, base: firstBase(midN(list)), list, lay: null, wob: 0, lean: rnd(w, 0, TAU), stage: 0, warn: false, move: 0, safe: 99 };
-  w.dog.a = Math.atan2(w.dog.z - w.C.z, w.dog.x - w.C.x); relay(w); w.ev.push({ e: 'hold', n: list.length });
+  w.dog.a = Math.atan2(w.dog.vz, w.dog.vx) || 0; relay(w); w.ev.push({ e: 'hold', n: list.length });
 }
 const midN = (list) => { let n = 0; let j = 0; for (const s of list) { if (s.k === 'suji') j++; else if (s.k !== 'nyudo') n++; } return n + Math.max(0, j - SPIRE); };
 function relay(w) { // 並べ直す。場所が変わった羊は、はねて移る
@@ -105,13 +110,13 @@ function holdStep(w, ix, iz, on, dt) {
   w.C.x += ix * 2.7 * dt; w.C.z += iz * 2.7 * dt; wall(w, w.C, radius(h.base) * 0.6 + 0.6); w.G.x = w.C.x; w.G.z = w.C.z; w.spin += 0.55 * dt;
   if (h.join > 0.25) { h.join = 0; const more = w.sheep.filter((s) => s.m === 'walk' && hyp(s.x - w.C.x, s.z - w.C.z) < 3.4 + 0.6 * Math.sqrt(w.sheep.length)); if (more.length) { h.list = [...h.list, ...more].sort(bySlot); relay(w); } }
   h.safe = safeOf(h.base, h.list, { slope: slopeAt(w, w.C.x, w.C.z), bowl: bowl(w.pl, w.C.x, w.C.z) }) + w.D.safe;
-  const ratio = h.lay.layers / h.safe; const wait = (0.4 + 0.012 * h.lay.layers) * w.D.stage * (ratio > 1 ? 1.9 : 1);
+  const ratio = h.lay.layers / h.safe; const wait = (0.42 + 0.012 * h.lay.layers + Math.max(0, 0.4 - 0.02 * h.list.length)) * w.D.stage * (ratio > 1 ? 0.62 : 1); // 光る段に入ると、ぐんぐんのびる
   if (h.st > wait) { const nb = nextBase(midN(h.list), h.base); if (nb) { h.base = nb; h.stage++; h.st = 0; relay(w); w.ev.push({ e: 'stage', n: h.lay.step, over: h.lay.layers > h.safe }); } }
   // 電気：こすれてたまる
-  const fear = 1 + 0.12 * h.list.reduce((n, s) => n + (s.k === 'okami' ? 1 : 0), 0); const mill = millAt(w, w.C.x, w.C.z) ? 1.6 : 1;
+  const fear = 1 + FEAR * h.list.reduce((n, s) => n + (s.k === 'okami' ? s.n : 0), 0); const mill = millAt(w, w.C.x, w.C.z) ? 1.6 : 1;
   for (const s of h.list) { const K = KINDS[s.k]; const cap = capOf(s); const unit = (K.base ?? K.cap) * s.g; s.q = Math.min(cap, s.q + (unit / FULL) * K.rate * fear * mill * dt); }
   if (w.D.base) h.dog = Math.min(60, (h.dog ?? 0) + 6 * dt);
-  const gust = w.gust && w.gust.t > 0 ? 0.12 : 0; const ex = Math.max(0, ratio - 1);
+  const gust = w.gust && w.gust.t > 0 ? 0.12 : 0; const ex0 = Math.max(0, ratio - 1); const ex = 1.2 * (1 - Math.exp(-ex0 / 1.2)); // 羊が少ない時に、いきなりくずれない
   if (ex > 0 || gust) h.wob += (0.1 * (ex > 0 ? 1 : 0) + 0.62 * ex + gust * Math.min(1.5, ratio) + (ex > 0 ? 0.1 * on : 0)) * dt; else h.wob = Math.max(0, h.wob - 0.3 * dt);
   if (h.wob > 0.45 && !h.warn) { h.warn = true; w.ev.push({ e: 'creak' }); } if (h.wob < 0.3) h.warn = false;
   w.maxStep = Math.max(w.maxStep, h.lay.step + hillAt(w, w.C.x, w.C.z));
@@ -134,9 +139,9 @@ function release(w) {
 function zapStep(w, dt) {
   const z = w.zap; z.t += dt; if (z.t < z.dur) return;
   const h = w.hold; const V = z.res.volts; w.shots++; w.sum += V; const rec = V > w.best; w.best = Math.max(w.best, V);
-  for (const s of h.list) { if (s.k !== 'hoshi') s.q = 0; s.g *= s.k === 'siro' ? GROW_SIRO : GROW; }
+  for (const s of h.list) { s.up = 1; if (s.k !== 'hoshi') s.q = 0; } for (const s of w.sheep) if (!h.list.includes(s)) s.up = 0;
   const c = w.clouds.find((q) => q.id === z.cloud) ?? under(w);
-  w.ev.push({ e: 'bolt', V, rec, cloud: c?.id });
+  w.ev.push({ e: 'bolt', V, rec, cloud: c?.id, n: h.list.length });
   burst(w, h.list, 4.2, 6.5); w.mode = 'free'; w.zap = null; w.hold = null; w.cool = 0.55;
   for (const q of [...w.wolves]) if (hyp(q.x - w.C.x, q.z - w.C.z) < 7.5) { w.wolves.splice(w.wolves.indexOf(q), 1); w.wolvesIn++; const s = addSheep(w, 'okami', { x: q.x, z: q.z, vy: 6, m: 'roll' }); w.ev.push({ e: 'convert', x: q.x, z: q.z, id: s?.id }); }
   if (c) strikeCloud(w, c, V);
@@ -154,7 +159,7 @@ function strikeCloud(w, c0, V) {
 }
 export const shellNeed = (w, i) => w.pl.boss[i] ?? w.pl.boss[w.pl.boss.length - 1] * 10 ** (i - w.pl.boss.length + 1);
 function pop(w, l) {
-  const c = w.clouds.find((q) => q.id === l.id); if (!c) return; w.pops++;
+  const c = w.clouds.find((q) => q.id === l.id); if (!c) return; w.pops++; w.wool *= GROW; for (const s of w.sheep) s.g *= s.k === 'siro' && s.up ? GROW_SIRO : GROW;
   const kinds = []; if (l.shell !== undefined) { kinds.push('nyudo', ...Array(3 + l.shell).fill(['siro', 'inazuma', 'yuyake', 'niji', 'hoshi', 'kiri'][l.shell % 6])); } else { for (let i = 0; i < c.n + l.more; i++) kinds.push(c.k); w.clouds.splice(w.clouds.indexOf(c), 1); }
   w.ev.push({ e: 'pop', id: c.id, k: c.k, n: l.n, x: c.x, y: c.y, z: c.z, R: c.R, count: kinds.length, shell: l.shell, V: l.V, need: c.need0 });
   for (const k of kinds) { const a = rnd(w, 0, TAU); const d = rnd(w, 0, c.boss ? 6 : c.R * 0.8); addSheep(w, k, { x: c.x + Math.cos(a) * d, z: c.z + Math.sin(a) * d, y: c.y + rnd(w, -1, 1), vx: Math.cos(a) * 1.5, vz: Math.sin(a) * 1.5, vy: rnd(w, 1, 5), m: 'air' }); }
@@ -201,7 +206,7 @@ function cloudStep(w, dt) {
   }
   w.clouds = w.clouds.filter((c) => c.boss || c.dead || hyp(c.x, c.z) < w.pl.R + 14);
   w.nextCloud -= dt; const live = w.clouds.reduce((n, c) => n + (c.dead || c.boss ? 0 : 1), 0);
-  if (w.nextCloud <= 0 && live < 9 && w.t < LEN - 12) { w.nextCloud = live < 5 ? 1.8 : 4.4; const c = cloud(w); if (live < 4) { const k = rnd(w, 0.3, 0.6); c.x += Math.sign(c.vx) * Math.abs(c.vx / hyp(c.vx, c.vz)) * w.pl.R * k; c.z += (c.vz / hyp(c.vx, c.vz)) * w.pl.R * k; } }
+  if (w.nextCloud <= 0 && live < 11 && w.t < LEN - 12) { w.nextCloud = live < 6 ? 1.6 : 3; const c = cloud(w); if (live < 4) { const k = rnd(w, 0.3, 0.6); c.x += Math.sign(c.vx) * Math.abs(c.vx / hyp(c.vx, c.vz)) * w.pl.R * k; c.z += (c.vz / hyp(c.vx, c.vz)) * w.pl.R * k; } }
   if (!w.boss && w.t >= BOSS_AT) { const a = rnd(w, 0, TAU); w.boss = { id: w.id++, boss: true, k: 'nyudo', tier: 3, R: 12, n: 4, shell: 0, a, x: Math.cos(a) * (w.pl.R + 22), z: Math.sin(a) * (w.pl.R + 22), y: 20, vx: 0, vz: 0, t: 0, hurt: 0, dead: false, need: w.pl.boss[0], need0: w.pl.boss[0] }; w.clouds.push(w.boss); w.nextStrike = 13; w.ev.push({ e: 'boss' }); }
 }
 function skyStep(w, dt) {
@@ -217,7 +222,7 @@ function wolfStep(w, dt) {
   for (const q of w.wolves) {
     q.t += dt; let tx = q.x; let tz = q.z; let v = 0; const flockR = 0.66 * Math.sqrt(w.sheep.length); const near = hyp(q.x - d.x, q.z - d.z);
     if (q.m === 'prowl') {
-      if (w.mode !== 'free' && w.hold && w.hold.lay.layers >= 2) { const a = Math.atan2(q.z - w.C.z, q.x - w.C.x); const r = holdR(w) + 2.1; tx = w.C.x + Math.cos(a) * r; tz = w.C.z + Math.sin(a) * r; v = 6.5; q.look = 1; q.wait = Math.max(q.wait, 1.6); } else {
+      if (w.mode !== 'free' && w.hold && riskOf(w.hold) >= 1) { const a = Math.atan2(q.z - w.C.z, q.x - w.C.x); const r = holdR(w) + 2.1; tx = w.C.x + Math.cos(a) * r; tz = w.C.z + Math.sin(a) * r; v = 6.5; q.look = 1; q.wait = Math.max(q.wait, 1.6); } else {
         q.look = 0; const a = Math.atan2(q.z - w.G.z, q.x - w.G.x) + q.side * 0.35; const r = flockR + 7.5; tx = w.G.x + Math.cos(a) * r; tz = w.G.z + Math.sin(a) * r; v = 7; q.wait -= dt;
         if (q.wait <= 0) { let b = null; let bd = 1e9; for (const s of w.sheep) if (s.m === 'walk' && s.k !== 'nyudo' && s.k !== 'okami') { const e = hyp(s.x - q.x, s.z - q.z); if (e < bd) { bd = e; b = s; } } if (b && bd < 26) { q.m = 'dash'; q.prey = b.id; q.t = 0; w.ev.push({ e: 'dash', id: q.id }); } else q.wait = 2; }
       }
@@ -237,8 +242,8 @@ function wolfStep(w, dt) {
 function flee(w, q) { if (q.m === 'flee') return; q.m = 'flee'; w.ev.push({ e: 'shoo', x: q.x, z: q.z }); }
 // いまの群れで、くずれない高さまで積んで満タンにした時の力（雲に届くかの目安。影のふちの色と下の数字が使う）
 export function power(w) {
-  const list = [...w.sheep].filter((s) => s.m !== 'held').sort(bySlot); const n = midN(list); if (list.length < 2) return 0; const at = w.hold ? w.C : w.G; const env = { slope: slopeAt(w, at.x, at.z), bowl: bowl(w.pl, at.x, at.z) }; let b = firstBase(n); let guard = 0;
+  const list = [...w.sheep].filter((s) => s.m !== 'held').sort(bySlot); const n = midN(list); if (list.length < 2) return 0; const at = w.hold ? w.C : w.dog; const env = { slope: slopeAt(w, at.x, at.z), bowl: bowl(w.pl, at.x, at.z) }; let b = firstBase(n); let guard = 0;
   while (guard++ < 60) { const nb = nextBase(n, b); if (!nb || Math.ceil(n / nb) > safeOf(nb, list, env) + w.D.safe) break; b = nb; }
-  const lay = layout(list.map((s) => ({ id: s.id, k: s.k, q: s.k === 'kuro' ? Math.max(s.q, 14 * s.g) : s.k === 'hoshi' ? Math.max(s.q, capOf(s) * 0.4) : capOf(s) })), b);
+  const lay = layout(list.map((s) => ({ id: s.id, k: s.k, n: s.n, q: s.k === 'kuro' ? Math.max(s.q, 14 * s.g) : s.k === 'hoshi' ? Math.max(s.q, capOf(s) * 0.4) : capOf(s) })), b);
   return chain(lay.slots, hillAt(w, at.x, at.z), 0).volts;
 }

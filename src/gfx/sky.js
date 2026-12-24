@@ -4,9 +4,9 @@ import { poster, G } from './poster.js';
 const C = (s) => new T.Color(s); const lerp = (a, b, t) => a + (b - a) * t; const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 // 時刻ごとの色（t は秒）
 const KEYS = [
-  { t: 0, top: '#5cc4d8', low: '#fff1cf', sun: '#fff0c0', key: '#ffe3b0', ki: 2.5, sky: '#dff6ff', gnd: '#ffe9b8', hi: 1.35, ink: '#5b6ab8', fog: '#ffe9c8', sunA: 0.22, az: -0.9, rim: '#fff0c8', m1: '#7fb6cf', m2: '#a9d2d8', sea: '#fff6e6' },
-  { t: 70, top: '#1f9fd0', low: '#c8f0ea', sun: '#ffffff', key: '#fff4d8', ki: 2.75, sky: '#e2f6ff', gnd: '#e8f0b8', hi: 1.35, ink: '#4f62b4', fog: '#cdf0ec', sunA: 0.95, az: -0.55, rim: '#d8f6ff', m1: '#5a9cc4', m2: '#92c8d6', sea: '#ffffff' },
-  { t: 140, top: '#2a8fd0', low: '#ffeec0', sun: '#fff6d0', key: '#ffecc0', ki: 2.7, sky: '#e2f2ff', gnd: '#f6ecb0', hi: 1.3, ink: '#5560b8', fog: '#f8ecc8', sunA: 0.7, az: -0.1, rim: '#fff4d0', m1: '#5f8fc0', m2: '#a6c4d0', sea: '#fffaf0' },
+  { t: 0, top: '#5cc4d8', low: '#fff1cf', sun: '#fff0c0', key: '#ffe3b0', ki: 2.5, sky: '#dff6ff', gnd: '#ffe9b8', hi: 1.35, ink: '#5b6ab8', fog: '#ffe9c8', sunA: 0.22, az: -0.9, rim: '#fff0c8', m1: '#7fb6cf', m2: '#a9d2d8', sea: '#f2e6d2' },
+  { t: 70, top: '#1f9fd0', low: '#c8f0ea', sun: '#ffffff', key: '#fff4d8', ki: 2.75, sky: '#e2f6ff', gnd: '#e8f0b8', hi: 1.35, ink: '#4f62b4', fog: '#cdf0ec', sunA: 0.95, az: -0.55, rim: '#d8f6ff', m1: '#5a9cc4', m2: '#92c8d6', sea: '#d6ebf6' },
+  { t: 140, top: '#2a8fd0', low: '#ffeec0', sun: '#fff6d0', key: '#ffecc0', ki: 2.7, sky: '#e2f2ff', gnd: '#f6ecb0', hi: 1.3, ink: '#5560b8', fog: '#f8ecc8', sunA: 0.7, az: -0.1, rim: '#fff4d0', m1: '#5f8fc0', m2: '#a6c4d0', sea: '#efe6da' },
   { t: 200, top: '#5a62b8', low: '#ff9a5a', sun: '#ffd36a', key: '#ffb06a', ki: 2.6, sky: '#ffd9c8', gnd: '#ff9f80', hi: 1.1, ink: '#6a4aa8', fog: '#ffac78', sunA: 0.2, az: 0.55, rim: '#ffd9a0', m1: '#6a5aa6', m2: '#c87a8e', sea: '#ffc6a0' },
   { t: 232, top: '#2b2f7a', low: '#d8628a', sun: '#ff8a6a', key: '#e6a0c8', ki: 1.9, sky: '#b9b4f0', gnd: '#a878b8', hi: 1.25, ink: '#4a48a8', fog: '#a868a8', sunA: 0.05, az: 0.8, rim: '#ffb0d0', m1: '#4a4a96', m2: '#85609e', sea: '#c08cc4' },
   { t: 262, top: '#14205a', low: '#3a7a9e', sun: '#dff4ff', key: '#b4d4ff', ki: 1.95, sky: '#a8c4ff', gnd: '#6a86c0', hi: 1.35, ink: '#3a4aa0', fog: '#3f6a9a', sunA: 0.75, az: -0.7, rim: '#bfe4ff', m1: '#2c4684', m2: '#3f6a98', sea: '#8fb4dc' },
@@ -38,6 +38,6 @@ export class Sky {
     // 影をつくる光は、低すぎない角度にそろえる
     const e = Math.max(0.62, Math.min(1.05, p.sunA + 0.35)); const d = 60; const k = this.key; k.color.copy(p.key); k.intensity = p.ki; k.target.position.copy(focus); k.position.set(focus.x + Math.sin(p.az - 0.5) * Math.cos(e) * d, focus.y + Math.sin(e) * d, focus.z + Math.cos(p.az - 0.5) * Math.cos(e) * d); const q = k.shadow.camera; if (q.right !== size) { q.left = -size; q.right = size; q.top = size; q.bottom = -size; q.near = 5; q.far = 130; q.updateProjectionMatrix(); }
     this.hemi.color.copy(p.sky); this.hemi.groundColor.copy(p.gnd); this.hemi.intensity = p.hi; this.S.fog.color.copy(p.fog); G.uInk.value.copy(p.ink); G.uRim.value.copy(p.rim);
-    this.mts.forEach((m, i) => { m.uniforms.base.value.copy(p.m1).lerp(p.m2, 1 - i * 0.42); m.uniforms.mist.value.copy(p.fog).lerp(p.low, 0.35); }); this.seaM.color.copy(p.sea); this.floor.material.color.copy(p.fog).lerp(p.sea, 0.5);
+    this.mts.forEach((m, i) => { m.uniforms.base.value.copy(p.m1).lerp(p.m2, 1 - i * 0.42); m.uniforms.mist.value.copy(p.fog).lerp(p.low, 0.35); }); this.seaM.color.copy(p.sea); this.floor.material.color.copy(p.fog).lerp(p.sea, 0.7);
   }
 }
