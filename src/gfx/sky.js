@@ -1,0 +1,43 @@
+// 空：旅のポスターの大きな色面と、日の光の筋。朝・昼・夕・夜で色が変わる。遠くの山と雲海も。
+import { T } from './assets.js';
+import { poster, G } from './poster.js';
+const C = (s) => new T.Color(s); const lerp = (a, b, t) => a + (b - a) * t; const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+// 時刻ごとの色（t は秒）
+const KEYS = [
+  { t: 0, top: '#5cc4d8', low: '#fff1cf', sun: '#fff0c0', key: '#ffe3b0', ki: 2.5, sky: '#dff6ff', gnd: '#ffe9b8', hi: 1.35, ink: '#5b6ab8', fog: '#ffe9c8', sunA: 0.22, az: -0.9, rim: '#fff0c8', m1: '#7fb6cf', m2: '#a9d2d8', sea: '#fff6e6' },
+  { t: 70, top: '#1f9fd0', low: '#c8f0ea', sun: '#ffffff', key: '#fff4d8', ki: 2.75, sky: '#e2f6ff', gnd: '#e8f0b8', hi: 1.35, ink: '#4f62b4', fog: '#cdf0ec', sunA: 0.95, az: -0.55, rim: '#d8f6ff', m1: '#5a9cc4', m2: '#92c8d6', sea: '#ffffff' },
+  { t: 140, top: '#2a8fd0', low: '#ffeec0', sun: '#fff6d0', key: '#ffecc0', ki: 2.7, sky: '#e2f2ff', gnd: '#f6ecb0', hi: 1.3, ink: '#5560b8', fog: '#f8ecc8', sunA: 0.7, az: -0.1, rim: '#fff4d0', m1: '#5f8fc0', m2: '#a6c4d0', sea: '#fffaf0' },
+  { t: 200, top: '#5a62b8', low: '#ff9a5a', sun: '#ffd36a', key: '#ffb06a', ki: 2.6, sky: '#ffd9c8', gnd: '#ff9f80', hi: 1.1, ink: '#6a4aa8', fog: '#ffac78', sunA: 0.2, az: 0.55, rim: '#ffd9a0', m1: '#6a5aa6', m2: '#c87a8e', sea: '#ffc6a0' },
+  { t: 232, top: '#2b2f7a', low: '#d8628a', sun: '#ff8a6a', key: '#e6a0c8', ki: 1.9, sky: '#b9b4f0', gnd: '#a878b8', hi: 1.25, ink: '#4a48a8', fog: '#a868a8', sunA: 0.05, az: 0.8, rim: '#ffb0d0', m1: '#4a4a96', m2: '#85609e', sea: '#c08cc4' },
+  { t: 262, top: '#14205a', low: '#3a7a9e', sun: '#dff4ff', key: '#b4d4ff', ki: 1.95, sky: '#a8c4ff', gnd: '#6a86c0', hi: 1.35, ink: '#3a4aa0', fog: '#3f6a9a', sunA: 0.75, az: -0.7, rim: '#bfe4ff', m1: '#2c4684', m2: '#3f6a98', sea: '#8fb4dc' },
+].map((k) => { const o = { ...k }; for (const n of ['top', 'low', 'sun', 'key', 'sky', 'gnd', 'ink', 'fog', 'rim', 'm1', 'm2', 'sea']) o[n] = C(k[n]); return o; });
+export function palette(t) { let i = 0; while (i < KEYS.length - 2 && t > KEYS[i + 1].t) i++; const a = KEYS[i]; const b = KEYS[i + 1]; const k = sm(0, 1, (t - a.t) / (b.t - a.t)); const o = {}; for (const n in a) o[n] = a[n].isColor ? a[n].clone().lerp(b[n], k) : lerp(a[n], b[n], k); return o; }
+export class Sky {
+  constructor(S) {
+    this.S = S; const U = (this.U = { top: { value: C('#fff') }, low: { value: C('#fff') }, sun: { value: C('#fff') }, dir: { value: new T.Vector3(0, 1, 0) }, night: { value: 0 }, uTime: G.uTime, moon: { value: 0 } });
+    this.dome = new T.Mesh(new T.SphereGeometry(400, 32, 20), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false, uniforms: U, vertexShader: 'varying vec3 d;void main(){d=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position.z=gl_Position.w*.9999;}', fragmentShader: `varying vec3 d;uniform vec3 top,low,sun,dir;uniform float night,uTime,moon;
+      float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+      void main(){vec3 n=normalize(d);float y=n.y+.02;float q=floor(clamp(y*1.25,0.,1.)*9.+h(gl_FragCoord.xy)*.35)/9.;vec3 c=mix(low,top,smoothstep(0.,.75,mix(q,clamp(y*1.25,0.,1.),.45)));
+      vec3 u=normalize(cross(dir,vec3(0.,1.,.01))),v=cross(u,dir);float a=atan(dot(n,v),dot(n,u));float r=acos(clamp(dot(n,dir),-1.,1.));
+      float ray=smoothstep(.0,.06,sin(a*14.+uTime*.05))*smoothstep(1.5,.12,r)*(1.-night*.8);c=mix(c,mix(c,sun,.42),ray*.5);
+      float R=mix(.085,.07,moon);c=mix(c,sun,smoothstep(R+.004,R,r));c=mix(c,sun,.35*smoothstep(R+.07,R+.066,r)*(1.-moon));
+      vec2 g=vec2(atan(n.z,n.x)*26.,n.y*40.);vec2 id=floor(g);float s=h(id);vec2 f=fract(g)-.5;float st=step(.90,s)*smoothstep(.16,.0,length(f-(vec2(h(id+3.),h(id+7.))-.5)*.6))*step(.04,n.y);c+=st*night*(.65+.35*sin(uTime*2.+s*90.))*vec3(1.,.97,.8);
+      gl_FragColor=vec4(c,1.);#include <colorspace_fragment>
+      }`.replace('#include', '\n#include').replace('fragment>\n', 'fragment>\n') })); this.dome.renderOrder = -10; this.dome.frustumCulled = false; S.add(this.dome);
+    this.key = new T.DirectionalLight('#fff', 2.6); this.key.castShadow = true; this.key.shadow.mapSize.set(2048, 2048); this.key.shadow.bias = -0.0006; this.key.shadow.normalBias = 0.05; this.key.shadow.radius = 1.5; S.add(this.key, this.key.target); this.hemi = new T.HemisphereLight('#fff', '#fff', 1.3); S.add(this.hemi); S.fog = new T.Fog('#fff', 60, 330);
+    // 遠くの山：雪のとがった山を3重に
+    this.far = new T.Group(); S.add(this.far); this.mts = [];
+    const ring = (n, R, h0, h1, y, seed, snow) => { const pos = []; const col = []; let s = seed; const r = () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; for (let i = 0; i < n; i++) { const a = ((i + r() * 0.6) / n) * Math.PI * 2; const h = lerp(h0, h1, r() ** 1.6); const w = h * (0.85 + r() * 0.5); const cx = Math.cos(a) * R; const cz = Math.sin(a) * R; const tx = -Math.sin(a); const tz = Math.cos(a); const P = (u, v) => [cx + tx * u * w, y + v * h, cz + tz * u * w]; const tip = P((r() - 0.5) * 0.18, 1); const L = P(-1, 0); const Rr = P(1, 0); const m = P(0.12, 0); const add = (q, c) => { for (const p of q) { pos.push(...p); col.push(...c); } }; add([L, m, tip], [1, 1, 1]); add([m, Rr, tip], [0.78, 0.8, 0.9]); if (snow) { const k1 = 0.6 + r() * 0.12; const f = (A, t) => [lerp(tip[0], A[0], t), lerp(tip[1], A[1], t), lerp(tip[2], A[2], t)]; const off = (p) => [p[0] * 0.992, p[1], p[2] * 0.992]; const t = 1 - k1; add([f(L, t), f(m, t * 1.35), tip].map(off), [3, 3, 3]); add([f(m, t * 1.35), f(Rr, t * 0.8), tip].map(off), [2.1, 2.2, 2.6]); } } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); const mt = new T.ShaderMaterial({ side: T.DoubleSide, uniforms: { base: { value: C('#fff') }, mist: { value: C('#fff') }, y0: { value: y }, h: { value: h1 } }, vertexShader: 'attribute vec3 color;varying vec3 c;varying float y;void main(){c=color;y=position.y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec3 c;varying float y;uniform vec3 base,mist;uniform float y0,h;void main(){vec3 k=c.r>1.5?mix(vec3(1.),base,c.r>2.5?.06:.42):base*c;float q=floor(smoothstep(y0,y0+h*.62,y)*6.)/6.;gl_FragColor=vec4(mix(mist,k,q),1.);\n#include <colorspace_fragment>\n}' }); const M = new T.Mesh(g, mt); M.frustumCulled = false; this.far.add(M); this.mts.push(mt); };
+    ring(13, 300, 60, 130, -30, 77, true); ring(15, 215, 26, 62, -26, 191, true); ring(20, 160, 10, 26, -22, 5, false);
+    // 雲海
+    const g = new T.IcosahedronGeometry(1, 2); const N = 230; this.seaM = poster({ vertexColors: false, key: 'sea', rim: 0.2 }); this.sea = new T.InstancedMesh(g, this.seaM, N); const m4 = new T.Matrix4(); let s = 99; const r = () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; for (let i = 0; i < N; i++) { const a = r() * 6.283; const d = 48 + r() ** 1.3 * 150; const k = 6 + r() * 9 + d * 0.05; m4.makeScale(k * 1.3, k * 0.42, k * 1.1); m4.setPosition(Math.cos(a) * d, -17 - r() * 4, Math.sin(a) * d); this.sea.setMatrixAt(i, m4); } this.sea.frustumCulled = false; S.add(this.sea);
+    const fl = new T.Mesh(new T.CircleGeometry(330, 40), new T.MeshBasicMaterial({ color: '#fff', fog: false })); fl.rotation.x = -Math.PI / 2; fl.position.y = -20; this.floor = fl; S.add(fl);
+  }
+  set(t, focus, size = 26) {
+    const p = palette(t); this.p = p; const U = this.U; U.top.value.copy(p.top); U.low.value.copy(p.low); U.sun.value.copy(p.sun); const night = sm(222, 262, t); U.night.value = night; U.moon.value = t > 247 ? 1 : 0; const c = Math.cos(p.sunA); U.dir.value.set(Math.sin(p.az) * c, Math.sin(p.sunA), -Math.cos(p.az) * c).normalize();
+    // 影をつくる光は、低すぎない角度にそろえる
+    const e = Math.max(0.62, Math.min(1.05, p.sunA + 0.35)); const d = 60; const k = this.key; k.color.copy(p.key); k.intensity = p.ki; k.target.position.copy(focus); k.position.set(focus.x + Math.sin(p.az - 0.5) * Math.cos(e) * d, focus.y + Math.sin(e) * d, focus.z + Math.cos(p.az - 0.5) * Math.cos(e) * d); const q = k.shadow.camera; if (q.right !== size) { q.left = -size; q.right = size; q.top = size; q.bottom = -size; q.near = 5; q.far = 130; q.updateProjectionMatrix(); }
+    this.hemi.color.copy(p.sky); this.hemi.groundColor.copy(p.gnd); this.hemi.intensity = p.hi; this.S.fog.color.copy(p.fog); G.uInk.value.copy(p.ink); G.uRim.value.copy(p.rim);
+    this.mts.forEach((m, i) => { m.uniforms.base.value.copy(p.m1).lerp(p.m2, 1 - i * 0.42); m.uniforms.mist.value.copy(p.fog).lerp(p.low, 0.35); }); this.seaM.color.copy(p.sea); this.floor.material.color.copy(p.fog).lerp(p.sea, 0.5);
+  }
+}
