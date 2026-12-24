@@ -146,7 +146,7 @@ scene('result', '結果', () => { demo(200, { place: 'fusha', dog: 'shiba', unti
 scene('help', '遊び方', () => { m = rich(); toTitle(); help(); }); scene('settings', '設定', () => { m = rich(); toTitle(); openSettings(); }); scene('pause', 'ひと休み', () => { demo(80, {}); paused = false; bot = null; pause(); });
 
 // ---- 始める ----
-page.load(0); if (settings.low || input.state.device === 'touch') setQuality(0.8); // スマホは、面の数を6割に
+window.__ready = false; page.load(0); if (settings.low || input.state.device === 'touch') setQuality(0.8); // スマホは、面の数を6割に
 (async () => {
   hud.build({}); const need = [...NEED(m.dog), ...Object.keys(DOGS).filter((d) => d !== m.dog).map((d) => ['quad', d])]; let n = 0; await Promise.all(need.map(([a, b]) => loadAsset(a, b).then(() => page.load(++n / need.length))));
   P = portraits(view.R, [...ORDER.map((k) => ['sheep', k]), ...Object.keys(DOGS).map((d) => ['quad', d])]); view.resize(); hud.build(P); input.start(document.getElementById('cv')); if (settings.low) view.setLow(true);
