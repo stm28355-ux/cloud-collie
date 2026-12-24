@@ -9,7 +9,7 @@ export function wake() {
 }
 // 音の測り（tools/sound.mjs）は、録音用の入れ物を渡して同じ音を作る
 export function use(c) { ctx = c; const co = ctx.createDynamicsCompressor(); co.threshold.value = -14; co.ratio.value = 5; co.connect(ctx.destination); fx = ctx.createGain(); fx.connect(co); bg = ctx.createGain(); bgF = ctx.createBiquadFilter(); bgF.type = 'lowpass'; bgF.frequency.value = 9000; bgF.connect(bg); bg.connect(co); const n = ctx.sampleRate * 1.5; noise = ctx.createBuffer(1, n, ctx.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; setAudio(set); }
-export const ready = () => !!ctx && ctx.state === 'running';
+export const ready = () => !!ctx && (ctx.state === 'running' || 'startRendering' in ctx);
 function env(out, t, a, d, v) { const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); g.connect(out); return g; }
 function osc(out, type, f, t, a, d, v, to = 0, tt = 0) { const o = ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + (tt || a + d)); o.connect(env(out, t, a, d, v)); o.start(t); o.stop(t + a + d + 0.05); return o; }
 function hiss(out, t, a, d, v, type, f, q = 1, to = 0) { const s = ctx.createBufferSource(); s.buffer = noise; s.loop = true; const b = ctx.createBiquadFilter(); b.type = type; b.frequency.setValueAtTime(f, t); if (to) b.frequency.exponentialRampToValueAtTime(to, t + a + d); b.Q.value = q; s.connect(b); b.connect(env(out, t, a, d, v)); s.start(t, Math.random()); s.stop(t + a + d + 0.05); }
@@ -55,7 +55,9 @@ export const SOUNDS = {
   over: () => { const t = ctx.currentTime; [[55, 0, 0.5], [59, 0.45, 0.5], [62, 0.9, 0.5], [67, 1.35, 1.8], [59, 1.35, 1.8]].forEach(([m, a, d]) => horn(fx, t + a, m, d, 0.24)); for (let i = 0; i < 5; i++) bell(fx, t + 1.5 + i * 0.2, 79 + [0, 4, 7, 4, 12][i], 0.12); },
   count: ({ n = 0 }) => zither(fx, ctx.currentTime, up(n, 60), 0.25, 0.18),
 };
-export function play(kind, o = {}) { if (!ready() || set.mute || !SOUNDS[kind]) return; SOUNDS[kind](o); }
+// 音ごとの大きさの直し（tools/sound.mjs で測って決めた）。よく鳴る音と危ない合図が、当たった音に負けないように
+const TRIM = { tap: 4, hold: 4.5, stage: 1.7, creak: 2.6, hurt: 3.6, boing: 1.8, baa: 2, mark: 2.4, thunder: 3.4, gustwarn: 5, gust: 2.4, count: 2.4, grab: 1.5 }; const trims = {};
+export function play(kind, o = {}) { if (!ready() || set.mute || !SOUNDS[kind]) return; const main = fx; if (TRIM[kind]) { const g = trims[kind]; if (g?.context === ctx) fx = g; else { fx = trims[kind] = ctx.createGain(); fx.gain.value = TRIM[kind]; fx.connect(main); } } SOUNDS[kind](o); fx = main; }
 // ---- 積んでいる間のうなり（電気の量で高くなる） ----
 let hum = null;
 export function charge(on, k = 0, over = false) {

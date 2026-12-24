@@ -15,7 +15,7 @@ function finish(key, m) { const g = toGeo(m); g.userData.box = m.box; done.set(k
 function pump() { for (const w of pool) if (!w.job && queue.length) { w.job = queue.shift(); w.postMessage(w.job); } }
 export function load(kind, name) {
   const key = `${kind}:${name}`; if (done.has(key)) return Promise.resolve(done.get(key));
-  if (!wait.has(key)) { let res; const p = new Promise((r) => { res = r; }); wait.set(key, { p, res }); count.all++; queue.push({ kind, name, q }); try { if (!pool) start(); pool.length ? pump() : here(); } catch { pool = []; here(); } }
+  if (!wait.has(key)) { let res; const p = new Promise((r) => { res = r; }); wait.set(key, { p, res }); count.all++; queue.push({ kind, name, q: q * (kind === 'sheep' ? 0.76 : 1) }); /* 羊は130匹並ぶので、面を少なめに */ try { if (!pool) start(); pool.length ? pump() : here(); } catch { pool = []; here(); } }
   return wait.get(key).p;
 }
 export const got = (kind, name) => done.get(`${kind}:${name}`);

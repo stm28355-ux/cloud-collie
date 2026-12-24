@@ -1,55 +1,41 @@
-// 押して通す確かめ（手順13）。本物のブラウザ（画面なし）で、始める道・閉じる道を押して通し、エラーがないかを見る。
-// 見本：行動を押す → 用語集を開いて選び、窓の外で閉じる → 設定を開いて Esc で閉じる → 読み込み直して続きから → 消すボタンは2回押し。
-// 中身に合わせて書き換える（×・Esc・窓の外・「もう一度」・最初の案内の文の通りに押す、を全部）。
-// node tools/check.mjs（合わない所があれば終わりの番号が 1）
-import { launch, attach, sleep } from './cdp.mjs';
-import { serve } from './serve.mjs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-
-const server = await serve(5392);
-const conn = await launch({ headless: true, port: 9392, userDataDir: join(tmpdir(), `pc-${Date.now()}`) });
-const errors = [];
-const bad = [];
-const ok = (name, v) => { console.log(`${v ? '○' : '×'} ${name}`); if (!v) bad.push(name); };
-try {
-  const { targetId } = await conn.send('Target.createTarget', { url: 'about:blank' });
-  const p = await attach(conn, targetId);
-  await p.send('Runtime.enable');
-  conn.on((m) => {
-    if (m.method === 'Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.exception?.description);
-    if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') errors.push(m.params.args.map((a) => a.value).join(' '));
-  });
-  const open = async (q) => {
-    await p.send('Page.navigate', { url: `http://localhost:5392/${q}` });
-    await sleep(100);
-    for (let i = 0; i < 50 && !(await p.evaluate('window.__ready === true').catch(() => false)); i++) await sleep(100);
-  };
-  const click = (sel) => p.evaluate(`document.querySelector('${sel}').click()`, { gesture: true });
-  const has = (sel) => p.evaluate(`!!document.querySelector('${sel}')`);
-  const saved = () => p.evaluate('JSON.parse(localStorage.getItem("cloud-collie-test") || "null")?.turns ?? 0');
-
-  await open('?test=start');
-  for (let i = 0; i < 3; i++) await click('[data-act="act:push"]');
-  ok('押した分が保存される', (await saved()) === 3);
-  await click('[data-act=help]');
-  await click('[data-gl=shake]');
-  ok('用語集で選べる', (await p.evaluate('document.querySelector("[data-gl-view] h3").textContent')) === '振る');
-  await p.evaluate('document.querySelector(".dlg-back").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }))');
-  ok('窓の外で閉じる', !(await has('.dlg')));
-  await click('[data-act=settings]');
-  await p.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
-  await sleep(100);
-  ok('Esc で閉じる', !(await has('.dlg')));
-  await open('?test');
-  await click('[data-act="act:push"]');
-  ok('読み込み直すと続きから', (await saved()) === 4);
-  await click('[data-act=settings]');
-  await click('[data-act=reset]');
-  ok('消すボタンは1回では効かない', (await saved()) === 4);
-  await click('[data-act=reset]');
-  ok('2回目で消える', (await saved()) === 0 && !(await has('.dlg')));
-  ok(`エラー 0（${errors.length}）`, !errors.length);
-  if (errors.length) console.log(errors.join('\n'));
-} finally { await conn.close(); server.close(); }
-process.exitCode = bad.length ? 1 : 0;
+// 押して通す確かめ（手順13）。本物のブラウザ（画面なし）に、本物のキー・マウス・指の合図を送って通す。
+// node tools/check.mjs（合わない所があれば終わりの番号が 1）。3つの道を同時に走らせる：はじめての日・地図と窓・指
+import { launch, attach, sleep } from './cdp.mjs'; import { serve } from './serve.mjs'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
+const port = 5392; const server = await serve(port); const conn = await launch({ headless: true, port: 9392, userDataDir: join(tmpdir(), `cc-${Date.now()}`) }); const errors = []; const bad = [];
+async function page(tag, w, h, mobile, run) {
+  const ctx = await conn.send('Target.createBrowserContext'); const { targetId } = await conn.send('Target.createTarget', { url: 'about:blank', browserContextId: ctx.browserContextId, newWindow: true }); const p = await attach(conn, targetId); await p.send('Runtime.enable'); await p.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile }); if (mobile) await p.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+  conn.on((m) => { if (m.sessionId !== p.sessionId) return; if (m.method === 'Runtime.exceptionThrown') errors.push(`${tag} ${m.params.exceptionDetails.exception?.description}`); if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') errors.push(`${tag} ${m.params.args.map((a) => a.value).join(' ')}`); });
+  const ev = (e) => p.evaluate(e); const until = async (e, n = 100) => { for (let i = 0; i < n; i++) { if (await ev(e).catch(() => false)) return true; await sleep(50); } return false; };
+  const key = async (code, ms = 0) => { const K = { Escape: ['Escape', 27], Space: [' ', 32], Enter: ['Enter', 13], KeyW: ['w', 87], KeyA: ['a', 65], KeyS: ['s', 83], KeyD: ['d', 68] }[code]; await p.send('Input.dispatchKeyEvent', { type: 'keyDown', key: K[0], code, windowsVirtualKeyCode: K[1] }); if (ms) await sleep(ms); await p.send('Input.dispatchKeyEvent', { type: 'keyUp', key: K[0], code, windowsVirtualKeyCode: K[1] }); await sleep(40); };
+  const at = (s) => ev(`(()=>{const e=document.querySelector('${s}');if(!e)return null;e.scrollIntoView({block:'nearest'});const r=e.getBoundingClientRect();return [r.x+r.width*.4,r.y+r.height/2]})()`);
+  const press = async (x, y) => { if (mobile) { await p.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, id: 1 }] }); await p.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); } else { for (const type of ['mousePressed', 'mouseReleased']) await p.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: 1, clickCount: 1 }); } await sleep(90); };
+  const api = { p, ev, until, key, press, click: async (s) => { const q = await at(s); if (!q) throw new Error(`${tag}：${s} がない`); await press(...q); }, ok: (name, v, more = '') => { console.log(`${v ? '○' : '×'} ${tag}：${name}${v ? '' : ` ${more}`}`); if (!v) bad.push(name); }, has: (s) => ev(`!!document.querySelector('${s}')`), screen: () => ev('document.body.dataset.screen'), open: async (q) => { await p.send('Page.navigate', { url: `http://localhost:${port}/${q}` }); await sleep(150); await until('window.__ready===true', 400); } };
+  try { await run(api); } catch (e) { api.ok(`止まった ${e.message}`, false); }
+}
+const N = '(()=>{const w=__g.w;return {t:w.t,mode:w.mode,shots:w.shots,pops:w.pops,x:w.dog.x,z:w.dog.z}})()';
+await Promise.all([
+  page('はじめての日', 1366, 657, false, async ({ ev, until, key, ok, has, screen, open, click, press }) => {
+    await open('?test'); ok('題名から始まる', (await screen()) === 'title'); await sleep(400); await key('Enter'); ok('Enter で、すぐ遊べる', await until('document.body.dataset.screen==="play"')); ok('案内が出る', await until('document.querySelector("#sign.on")'));
+    // 案内の通りに：黄色い影へ → 押しつづける → はなす
+    const D = { x: 0, z: 0 }; let g = 0; while (g++ < 60) { const q = await ev('(()=>{const w=__g.w;const c=w.clouds[0];const y=__g.view.yaw;const dx=c.x-w.dog.x,dz=c.z-w.dog.z;return {r:dx*Math.cos(y)-dz*Math.sin(y),b:dx*Math.sin(y)+dz*Math.cos(y),d:Math.hypot(dx,dz)}})()'); if (q.d < 1.8) break; Object.assign(D, q); await key(Math.abs(q.r) > Math.abs(q.b) ? (q.r > 0 ? 'KeyD' : 'KeyA') : q.b > 0 ? 'KeyS' : 'KeyW', 90); }
+    const a = await ev(N); ok('キーで雲の下まで行ける', g < 60, JSON.stringify([D, a])); await key('Space', 1700); ok('押してはなすと、打つ', await until(`__g.w.shots>=1`)); ok('雲がはじけて、羊がふえる', await until('__g.w.pops>=1&&__g.w.sheep.length>6'), JSON.stringify(await ev(N)));
+    await key('Escape'); ok('Esc でひと休み', await has('.dlg[data-kind=pause]')); const t0 = (await ev(N)).t; await sleep(350); ok('休んでいる間は進まない', Math.abs((await ev(N)).t - t0) < 0.05); await key('Escape'); await sleep(120); ok('もう一度 Esc で戻る', !(await has('.dlg'))); await sleep(250); ok('続きが動く', (await ev(N)).t > t0 + 0.05);
+    await click('#pause'); await click('.dlg [data-act=close]'); ok('× で閉じて続く', !(await has('.dlg')) && (await screen()) === 'play'); await click('#pause'); await click('.dlg [data-act=help]'); ok('遊び方が開く', await has('.dlg[data-kind=help]')); await click('.dlg [data-act=close]'); ok('遊び方を閉じると、続き', (await screen()) === 'play');
+    if (await has('.dlg')) await key('Escape'); await ev('__g.bot("normal");__g.step(300*60);1'); await until('__g.w.over', 60); ok('夜が終わると、記念写真', await until('document.body.dataset.screen==="result"', 160)); ok('写真がある', await has('#result .card img')); ok('回数が残る', (await ev('__g.m.runs')) === 1); await sleep(500); await click('[data-act=map]'); ok('地図へ', (await screen()) === 'map');
+    await click('[data-act="place:koori"]'); ok('開いていない所は選べない', (await ev('__g.m.place')) !== 'koori'); await click('[data-act=go]'); ok('出発', await until('document.body.dataset.screen==="play"')); ok('天気が変わっている', (await ev('__g.w.sky')) !== 'hare');
+    await key('Escape'); await click('[data-act=quit]'); ok('やめるは、1回では効かない', (await screen()) === 'play'); await click('[data-act=quit]'); ok('2回目で地図へ', (await screen()) === 'map'); await open('?test'); ok('読み込み直しても残る', (await ev('__g.m.runs')) === 1); void press;
+  }),
+  page('地図と窓', 1366, 657, false, async ({ ev, until, key, ok, has, screen, open, click, press }) => {
+    await open('?test=map'); await click('[data-act="dog:corgi"]'); ok('犬を選べる', (await ev('__g.m.dog')) === 'corgi'); await click('[data-act="dog:samoyed"]'); ok('来ていない犬は選べない', (await ev('__g.m.dog')) === 'corgi'); await click('[data-act="sheep:yuki"]'); ok('柵に羊が入る', (await ev('__g.m.pen.join()')).includes('yuki'), await ev('__g.m.pen.join()')); await click('.flock [data-act="sheep:yuki"]'); ok('もう一度押すと出る', !(await ev('__g.m.pen.join()')).includes('yuki')); await click('.flock [data-act="sheep:ame"]'); await click('.pen [data-act^="sheep:"]'); ok('柵の羊を押しても出る', (await ev('__g.m.pen.length')) >= 1); await click('[data-act="place:fusha"]'); ok('場所を選べる', (await ev('__g.m.place')) === 'fusha');
+    await click('[data-act=help]'); ok('遊び方', await has('.dlg[data-kind=help]')); await press(20, 640); ok('窓の外で閉じる', !(await has('.dlg'))); await click('[data-act=settings]'); await click('[data-set=mute]'); ok('音を切れる', await ev('JSON.parse(localStorage.getItem("cloud-collie-settings")).mute')); await click('[data-set=mute]'); await click('[data-act=export]'); ok('書き出せる', (await ev('document.querySelector("[data-io]").value.length')) > 50); const r0 = await ev('__g.m.runs'); await click('[data-act=import]'); ok('読み込める', (await ev('__g.m.runs')) === r0 && (await screen()) === 'title');
+    await click('[data-act=settings]'); await click('[data-act=reset]'); ok('消すは、1回では効かない', (await ev('__g.m.runs')) === r0); await click('[data-act=reset]'); ok('2回目で消える', (await ev('__g.m.runs')) === 0 && (await screen()) === 'title');
+    await open('?test=result'); await sleep(600); await key('Space'); ok('結果から Space で、もう一度', await until('document.body.dataset.screen==="play"')); ok('同じ場所', (await ev('__g.w.place')) === 'fusha');
+  }),
+  page('指', 375, 812, true, async ({ p, ev, until, ok, has, screen, open, click }) => {
+    const touch = (type, pts) => p.send('Input.dispatchTouchEvent', { type, touchPoints: pts });
+    await open('?test'); await sleep(400); await click('[data-act=depart]'); ok('指で始まる', await until('document.body.dataset.screen==="play"')); const a = await ev(N); await touch('touchStart', [{ x: 90, y: 600, id: 1 }]); await touch('touchMove', [{ x: 90, y: 548, id: 1 }]); await sleep(700); const b = await ev(N); ok('左の指で動く', Math.hypot(b.x - a.x, b.z - a.z) > 2, JSON.stringify([a, b])); ok('棒が出る', await ev('document.querySelector("#stick").offsetParent!==null'));
+    await touch('touchEnd', []); const fake = (t, id, x, y) => ev(`(document.querySelector('#cv').dispatchEvent(new PointerEvent('${t}',{pointerType:'touch',pointerId:${id},clientX:${x},clientY:${y},bubbles:true,cancelable:true})),1)`); await fake('pointerdown', 11, 90, 600); await fake('pointermove', 11, 90, 548); await fake('pointerdown', 12, 300, 650); ok('右の指で積む', await until('__g.w.mode==="hold"', 30)); await sleep(500); await fake('pointerup', 12, 300, 650); ok('右だけはなすと、積むのをやめる', await until('__g.w.mode!=="hold"', 30)); ok('左の指は、そのまま動く', await until('__g.w.mode==="free"&&Math.hypot(__g.w.dog.vx,__g.w.dog.vz)>4', 60)); await fake('pointerup', 11, 90, 548); ok('はなすと止まる', await until('__g.w.mode==="free"&&Math.hypot(__g.w.dog.vx,__g.w.dog.vz)<0.8', 40));
+    await click('#pause'); ok('止めるボタン', await has('.dlg[data-kind=pause]')); await click('.dlg [data-act=close]'); ok('閉じる', !(await has('.dlg'))); await touch('touchStart', [{ x: 300, y: 650, id: 3 }]); await sleep(60); await p.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] }); await sleep(400); ok('合図が切れても、押しっぱなしにならない', (await ev('__g.w.mode')) !== 'hold'); void screen;
+  }),
+]);
+console.log(`${errors.length ? '×' : '○'} エラー ${errors.length}`); if (errors.length) console.log([...new Set(errors)].slice(0, 6).join('\n').slice(0, 2500)); await conn.close(); server.close(); process.exit(bad.length || errors.length ? 1 : 0);
