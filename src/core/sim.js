@@ -18,7 +18,7 @@ export const needAt = (t) => 55 * (1 + t / 14) ** 2.15;
 
 export function newRun({ place = 'hinata', seed = 1, party = [], dog = 'collie' } = {}) {
   const pl = placeOf(place);
-  const w = { v: 1, place: pl.id, pl, seed, rs: (seed * 7919 + 13) >>> 0, t: 0, mode: 'free', cool: 0, id: 1, dogK: dog, D: DOGS[dog] ?? DOGS.collie, dog: { x: 0, z: 3, y: 0, vx: 0, vz: 0, dir: Math.PI, a: 0 }, G: { x: 0, z: 0 }, C: { x: 0, z: 0 }, spin: 0, sheep: [], clouds: [], wolves: [], strikes: [], later: [], hold: null, zap: null, gust: null, boss: null, best: 0, sum: 0, shots: 0, pops: 0, maxStep: 0, maxChain: 0, wolvesIn: 0, topples: 0, lost: 0, extra: 0, kinds: {}, nextCloud: 5, nextWolf: pl.wolf, nextGust: 26, nextStrike: 0, over: false, ev: [], maxN: 0, wool: 1 };
+  const w = { v: 1, place: pl.id, pl, seed, rs: (seed * 7919 + 13) >>> 0, t: 0, mode: 'free', cool: 0, id: 1, dogK: dog, D: DOGS[dog] ?? DOGS.collie, dog: { x: 0, z: 3, y: 0, vx: 0, vz: 0, dir: Math.PI, a: 0 }, G: { x: 0, z: 0 }, C: { x: 0, z: 0 }, spin: 0, sheep: [], clouds: [], wolves: [], strikes: [], later: [], hold: null, zap: null, gust: null, boss: null, best: 0, sum: 0, shots: 0, pops: 0, maxStep: 0, maxChain: 0, wolvesIn: 0, topples: 0, lost: 0, extra: 0, kinds: {}, nextCloud: 5, nextNiji: 118, nextWolf: pl.wolf, nextGust: 26, nextStrike: 0, over: false, ev: [], maxN: 0, wool: 1 };
   for (const k of ['siro', 'siro', 'siro', 'siro', 'siro', 'siro', ...party]) addSheep(w, k, { x: rnd(w, -3, 3), z: rnd(w, -3, 2), m: 'walk' });
   // 始めの空：すぐ近くに小さい雲、まわりに5つ
   cloud(w, { k: 'siro', tier: 0, x: 0.5, z: -8, slow: 0.35 });
@@ -205,6 +205,7 @@ function cloudStep(w, dt) {
     if (!c.dead) { c.x += c.vx * dt; c.z += c.vz * dt; }
   }
   w.clouds = w.clouds.filter((c) => c.boss || c.dead || hyp(c.x, c.z) < w.pl.R + 14);
+  if (w.t >= w.nextNiji && w.t < LEN - 20) { w.nextNiji += 32; cloud(w, { k: 'niji', tier: 1 }); } // にじは、昼すぎから必ず来る
   w.nextCloud -= dt; const live = w.clouds.reduce((n, c) => n + (c.dead || c.boss ? 0 : 1), 0);
   if (w.nextCloud <= 0 && live < 11 && w.t < LEN - 12) { w.nextCloud = live < 6 ? 1.6 : 3; const c = cloud(w); if (live < 4) { const k = rnd(w, 0.3, 0.6); c.x += Math.sign(c.vx) * Math.abs(c.vx / hyp(c.vx, c.vz)) * w.pl.R * k; c.z += (c.vz / hyp(c.vx, c.vz)) * w.pl.R * k; } }
   if (!w.boss && w.t >= BOSS_AT) { const a = rnd(w, 0, TAU); w.boss = { id: w.id++, boss: true, k: 'nyudo', tier: 3, R: 12, n: 4, shell: 0, a, x: Math.cos(a) * (w.pl.R + 22), z: Math.sin(a) * (w.pl.R + 22), y: 20, vx: 0, vz: 0, t: 0, hurt: 0, dead: false, need: w.pl.boss[0], need0: w.pl.boss[0] }; w.clouds.push(w.boss); w.nextStrike = 13; w.ev.push({ e: 'boss' }); }

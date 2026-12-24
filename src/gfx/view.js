@@ -21,7 +21,7 @@ export class View {
     this.beam = new T.InstancedMesh(new T.SphereGeometry(0.1, 8, 6), new T.MeshBasicMaterial({ color: '#ffffff', toneMapped: false, fog: false }), 26); this.beam.frustumCulled = false; this.beam.visible = false; this.S.add(this.beam);
     this.birds = this.makeBirds(); this.resize();
   }
-  resize() { const w = innerWidth; const h = innerHeight; const cap = this.low ? 0.8 : matchMedia('(pointer:coarse)').matches ? 1.6 : 2; const r = Math.min(cap, devicePixelRatio || 1); G.uPx.value = Math.max(1, Math.round(r)); this.R.setPixelRatio(r); this.R.setSize(w, h, false); this.cam.aspect = w / h; this.tall = w < h; this.cam.fov = this.tall ? 66 : 48; this.cam.updateProjectionMatrix(); }
+  resize() { const w = innerWidth; const h = innerHeight; const cap = this.low ? 0.8 : matchMedia('(pointer:coarse)').matches ? 1.6 : 2; const r = Math.min(cap, devicePixelRatio || 1); G.uPx.value = Math.max(1, Math.round(r)); this.R.setPixelRatio(r); this.R.setSize(w, h, false); this.cam.aspect = w / h; this.tall = w < h; this.cam.fov = this.fov = this.tall ? 66 : 48; this.cam.updateProjectionMatrix(); }
   setLow(v) { if (v === this.low) return; this.low = v; this.sky.key.castShadow = !v; this.R.shadowMap.enabled = !v; this.S.traverse((o) => { if (o.material) o.material.needsUpdate = true; }); this.resize(); }
   makeBirds() { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute([0, 0, 0.18, -0.6, 0.12, -0.1, 0, 0, -0.16, 0, 0, 0.18, 0, 0, -0.16, 0.6, 0.12, -0.1], 3)); const m = new T.MeshBasicMaterial({ color: '#ffffff', side: T.DoubleSide }); return Array.from({ length: 9 }, (_, i) => { const q = new T.Mesh(g.clone(), m); q.userData.i = i; this.S.add(q); return q; }); }
   async prepare(dog, onProgress) { const L = NEED(dog); let n = 0; await Promise.all(L.map(([a, b]) => load(a, b).then(() => onProgress?.(++n / L.length)))); }
@@ -103,10 +103,11 @@ export class View {
   camera(dt, w, hold, top, dx, dz) {
     const c = this.cam; const h = this.ground; if (this.free) { this.free(this, dt, w); return; }
     const n = Math.sqrt(w.sheep.length); const k = hold ? 3.6 : 4.2; this.lookUp = Math.max(0, this.lookUp - dt); const up = clamp(this.lookUp / 0.6);
-    let tx; let tz; let ty; let dist; let pitch;
-    if (hold) { tx = w.C.x; tz = w.C.z; const cl = under(w); const roof = cl ? Math.max(cl.y - h(tx, tz) + 1.6, top + 1.5) : top + 1.5; const low = this.tall ? 0.5 : 0.72; const ht = (roof + 1.2) / (2 * low * Math.tan((this.cam.fov * Math.PI) / 360)); ty = h(tx, tz) + Math.max(1.3, roof * (this.tall ? 0.16 : 0.37)); dist = Math.max((this.tall ? 9 : 8) + holdR(w) * 0.8, ht); pitch = lerp(0.3, 0.02, clamp(top / 6)); }
+    let tx; let tz; let ty; let dist; let pitch; let fov = this.tall ? 66 : 48;
+    if (hold) { // 塔の足元に立って見上げる：足元は画面の下から2割、上は塔の先か雲の底
+      tx = w.C.x; tz = w.C.z; const cl = under(w); const g0 = h(tx, tz); const roof = cl ? Math.max(top + 2.4, Math.min(cl.y - g0 + 0.6, top + 8)) : top + 3; fov = this.tall ? 78 : 66; const T2 = Math.tan((fov * Math.PI) / 360); const base = this.tall ? 0.2 : 0.56; const eye = 1.5; dist = Math.max(this.tall ? holdR(w) * 2.5 : holdR(w) * 1.7, 9); let up1 = 0; for (let i = 0; i < 3; i++) { up1 = Math.atan(base * T2) - Math.atan(eye / dist); dist = Math.max(dist, (roof - eye) / Math.tan(Math.min(1.25, up1 + Math.atan(T2)))); } ty = g0 + eye + dist * Math.tan(up1); pitch = -Math.atan(Math.tan(up1)); }
     else { tx = lerp(dx, w.G.x, 0.4); tz = lerp(dz, w.G.z, 0.4); ty = h(tx, tz) + 1.5 + up * 4.2; dist = (this.tall ? 10.5 : 9.5) + n * 0.62 + up * 3; pitch = lerp(0.36, 0.12, up); }
-    const px = this.at.x; const pz = this.at.z; this.at.x = damp(this.at.x, tx, k, dt); this.at.z = damp(this.at.z, tz, k, dt); this.at.y = damp(this.at.y, ty, hold ? 3 : 3.6, dt); this.dist = damp(this.dist, dist, 2.4, dt); this.pitch = damp(this.pitch, pitch, 2.6, dt);
+    const px = this.at.x; const pz = this.at.z; this.at.x = damp(this.at.x, tx, k, dt); this.at.z = damp(this.at.z, tz, k, dt); this.at.y = damp(this.at.y, ty, hold ? 3 : 3.6, dt); this.dist = damp(this.dist, dist, hold ? 3 : 2.4, dt); this.fov = damp(this.fov ?? fov, fov, hold ? 3 : 2.4, dt); if (Math.abs(c.fov - this.fov) > 0.02) { c.fov = this.fov; c.updateProjectionMatrix(); } this.pitch = damp(this.pitch, pitch, 2.6, dt);
     // 向き：横へ走ると、ゆっくりついて回る。手で回した直後は待つ
     this.userYaw = Math.max(0, this.userYaw - dt); if (!hold && !this.userYaw && dt > 0) { const mx = this.at.x - px; const mz = this.at.z - pz; const side = mx * Math.cos(this.yaw) - mz * Math.sin(this.yaw); this.yaw -= (side / this.dist) * 0.85 * this.calm; }
     const pt = this.pitch + (this.drag ?? 0); const cp = Math.cos(pt); const x = this.at.x + Math.sin(this.yaw) * cp * this.dist; const z = this.at.z + Math.cos(this.yaw) * cp * this.dist; let y = this.at.y + Math.sin(pt) * this.dist; const R1 = w.pl.R + 1; const g = hyp(x, z) < R1 ? h(x, z) : -99; y = Math.max(y, g + 0.9); c.position.set(x, y, z); c.up.set(0, 1, 0); c.lookAt(this.at);
@@ -114,7 +115,7 @@ export class View {
     c.updateMatrixWorld(); this.hideFront(w);
   }
   // 目と群れの間の木と風車は消す（小さくたたむ）
-  hideFront(w) { const L = this.land; if (!L.treeM) return; const a = this.cam.position; const b = this.at; const vx = b.x - a.x; const vz = b.z - a.z; const l2 = vx * vx + vz * vz || 1; const hit = (p, r) => { const t = ((p.x - a.x) * vx + (p.z - a.z) * vz) / l2; if (hyp(p.x - a.x, p.z - a.z) < r + 1.4) return true; return t > 0 && t < 0.86 && hyp(a.x + vx * t - p.x, a.z + vz * t - p.z) < r; }; L.fold((p) => hit(p, 1.9), (p) => hit(p, 2.2)); }
+  hideFront(w) { const L = this.land; if (!L.treeM) return; const a = this.cam.position; const b = this.at; const vx = b.x - a.x; const vz = b.z - a.z; const l2 = vx * vx + vz * vz || 1; const hit = (p, r) => { const t = ((p.x - a.x) * vx + (p.z - a.z) * vz) / l2; if (hyp(p.x - a.x, p.z - a.z) < r + 2) return true; return t > 0 && t < 0.86 && hyp(a.x + vx * t - p.x, a.z + vz * t - p.z) < r + (1 - t) * 1.3; }; L.fold((p) => hit(p, 1.35 * (1.15 + p.v * 0.85) + 0.3), (p) => hit(p, 2.4)); }
   // 画面の場所（札を置くため）。見えなければ null
   project(x, y, z) { const v = (this.pv ??= new V()); v.set(x, y, z).project(this.cam); if (v.z > 1) return null; return { x: ((v.x + 1) / 2) * innerWidth, y: ((1 - v.y) / 2) * innerHeight, z: v.z }; }
 }
