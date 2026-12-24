@@ -35,7 +35,8 @@ export function addSheep(w, k, o = {}) {
   if (w.sheep.length >= MAXN) { // 満員：同じ種類の羊と1つになって、大きくなる（数の効き目はそのまま）
     w.extra++; w.maxN = Math.max(w.maxN, w.sheep.length + w.extra); const small = (kk) => w.sheep.reduce((b, s) => (s.k === kk && s.m !== 'held' && (!b || s.n < b.n) ? s : b), null); const join = (a, g, n) => { a.g += g; a.n += n; };
     const a = small(k); if (a) { join(a, w.wool, 1); w.ev.push({ e: 'merge', id: a.id, k }); return null; }
-    const cnt = {}; for (const s of w.sheep) cnt[s.k] = (cnt[s.k] ?? 0) + 1; const kk = Object.keys(cnt).sort((x, y) => cnt[y] - cnt[x])[0]; let out = w.sheep.findIndex((s) => s.k === kk && s.m !== 'held' && s.m !== 'slot'); if (cnt[kk] < 2) return null; if (out < 0) { w.later.push({ at: 0.4, late: k, x: o.x, y: o.y, z: o.z }); w.kinds[k]--; w.extra--; return null; } // みんな塔にいる時は、少し待ってから const [o1] = w.sheep.splice(out, 1); const b = small(kk); if (b) join(b, o1.g, o1.n);
+    const cnt = {}; for (const s of w.sheep) cnt[s.k] = (cnt[s.k] ?? 0) + 1; const kk = Object.keys(cnt).sort((x, y) => cnt[y] - cnt[x])[0]; let out = w.sheep.findIndex((s) => s.k === kk && s.m !== 'held' && s.m !== 'slot'); if (cnt[kk] < 2) return null; if (out < 0) { w.later.push({ at: 0.4, late: k, x: o.x, y: o.y, z: o.z }); w.kinds[k]--; w.extra--; return null; } /* みんな塔にいる時は、少し待ってから */
+    const [o1] = w.sheep.splice(out, 1); const b = small(kk); if (b) join(b, o1.g, o1.n);
   }
   const x = o.x ?? 0; const z = o.z ?? 0;
   const s = { id: w.id++, k, x, z, y: o.y ?? gy(w, x, z), vx: o.vx ?? 0, vy: o.vy ?? 0, vz: o.vz ?? 0, dir: rnd(w, 0, TAU), q: 0, g: w.wool, n: 1, m: o.m ?? 'air', t: 0, hop: 1, slot: null, from: null, b: 0, ph: rnd(w) };
@@ -134,7 +135,7 @@ export function under(w, x = w.C.x, z = w.C.z) { let b = null; let bd = 1e9; for
 function release(w) {
   const h = w.hold; const c = under(w); const res = preview(w);
   if (w.D.base) { res.sum += h.dog ?? 0; res.volts = Math.round(res.sum * res.step * res.mul * (1 + 0.004 * h.list.length)); }
-  if (h.t < 0.35 || !c) { for (const s of h.list) { s.m = 'roll'; s.t = 0.2; s.b = 1; s.vx = s.slot.x * 1.5; s.vz = s.slot.z * 1.5; s.vy = 1; s.slot = null; } w.mode = 'free'; w.hold = null; w.cool = 0.15; w.ev.push({ e: 'bark', empty: h.t >= 0.35 }); return; }
+  if (!c || (h.t < 0.35 && res.volts < c.need)) { /* ちょんと押しただけは「ワン」だけ。足りていれば打つ */ for (const s of h.list) { s.m = 'roll'; s.t = 0.2; s.b = 1; s.vx = s.slot.x * 1.5; s.vz = s.slot.z * 1.5; s.vy = 1; s.slot = null; } w.mode = 'free'; w.hold = null; w.cool = 0.15; w.ev.push({ e: 'bark', empty: h.t >= 0.35 }); return; }
   const dur = Math.min(1.25, 0.3 + 0.016 * h.list.length); w.mode = 'zap'; w.zap = { t: 0, dur, res, cloud: c.id }; w.ev.push({ e: 'zap', res, dur, n: h.list.length, cloud: c.id });
 }
 function zapStep(w, dt) {

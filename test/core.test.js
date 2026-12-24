@@ -1,0 +1,32 @@
+import test from 'node:test'; import assert from 'node:assert/strict';
+import { newRun, step, addSheep, cloud, preview, power, MAXN, LEN, DT, under } from '../src/core/sim.js'; import { layout, chain, nextBase, firstBase, safeOf } from '../src/core/stack.js'; import { makeBot } from '../src/core/bot.js'; import { encode, decode } from '../src/ui/input.js'; import { skyFor, SKYS } from '../src/core/weather.js'; import { ORDER, KINDS } from '../src/core/kinds.js'; import { PLACES } from '../src/core/places.js';
+const S = (k, q = 10, o = {}) => ({ id: Math.random(), k, q, g: 1, n: 1, ...o });
+const shot = (w) => JSON.stringify([w.t, w.best, w.sum, w.shots, w.pops, w.dog, w.G, w.sheep.map((s) => [s.k, s.x, s.y, s.z, s.q, s.g]), w.clouds.map((c) => [c.k, c.x, c.need])]);
+
+test('同じ種と同じ入力の番号なら、まったく同じ回になる', () => {
+  const a = newRun({ place: 'fusha', seed: 77, party: ['ame'], dog: 'shiba', sky: 'mure' }); const b = makeBot('normal', 3); const codes = [];
+  while (a.t < 80) { const i = b(a); const c = encode(i.x, i.z, i.hold); codes.push(c); step(a, decode(c)); a.ev.length = 0; }
+  const q = newRun({ place: 'fusha', seed: 77, party: ['ame'], dog: 'shiba', sky: 'mure' }); for (const c of codes) { step(q, decode(c)); q.ev.length = 0; } assert.equal(shot(a), shot(q)); assert.ok(a.shots > 5);
+});
+test('入力の番号：向きと強さと押しが、近い形で戻る', () => { for (let i = 0; i < 200; i++) { const a = i * 0.7; const c = encode(Math.cos(a), Math.sin(a), i % 2 === 0); const d = decode(c); assert.ok(Math.hypot(d.x - Math.cos(a), d.z - Math.sin(a)) < 0.06); assert.equal(d.hold, i % 2 === 0); } assert.deepEqual(decode(encode(0, 0, false)), { x: 0, z: 0, hold: false }); });
+test('塔：全部の羊が1つずつ場所を持ち、細くするほど高い', () => {
+  const list = Array.from({ length: 40 }, (_, i) => S(['siro', 'ame', 'suji', 'nyudo', 'yuyake'][i % 5])); let b = firstBase(30); let last = 0; while (b) { const l = layout(list, b); assert.equal(l.slots.length, 40); assert.equal(new Set(l.slots.map((p) => `${p.x.toFixed(2)},${p.z.toFixed(2)},${p.y.toFixed(2)}`)).size, 40); assert.ok(l.step >= last); last = l.step; b = nextBase(30, b); }
+  assert.ok(last > 20); assert.ok(safeOf(8, []) > safeOf(4, [])); assert.ok(safeOf(4, [S('yuki'), S('yuki')]) > safeOf(4, []));
+});
+test('電気の計算：種類ごとの決まり', () => {
+  const col = (...k) => k.map((x, i) => ({ s: typeof x === 'string' ? S(x) : x, x: 0, z: 0, y: i, layer: i }));
+  assert.equal(chain(col('siro', 'siro')).volts, 40); assert.equal(chain(col('ame', 'siro', 'siro', 'siro')).sum, 60); assert.equal(chain(col('siro', 'siro', 'yuyake')).sum, 50); assert.equal(chain(col('siro', 'siro'), 3).step, 5); assert.equal(chain(col('siro', 'siro'), 0, 1).step, 3); assert.ok(chain(col('siro', 'niji')).mul > 1); assert.equal(chain(col(S('hoshi', 50), S('kiri', 1))).sum, 100);
+  assert.ok(chain(col('siro', 'ame', 'niji')).mul > chain(col('siro', 'siro', 'niji')).mul, '種類が多いほど、にじが効く');
+});
+test('羊が満員でも、新しい種類の羊は群れに入る', () => { // 前は捨てられ、にじが1匹も入らないことがあった
+  const w = newRun({ seed: 1 }); while (w.sheep.length < MAXN) addSheep(w, 'siro', { m: 'roll' }); const g0 = w.sheep.reduce((a, s) => a + s.g, 0); for (let i = 0; i < 6; i++) addSheep(w, 'niji', { m: 'air' }); assert.ok(w.sheep.some((s) => s.k === 'niji')); assert.equal(w.sheep.filter((s) => s.k === 'niji').reduce((a, s) => a + s.n, 0), 6); assert.equal(w.sheep.length, MAXN); assert.ok(w.sheep.reduce((a, s) => a + s.g, 0) >= g0 + 5.9, '力がへらない');
+  for (const s of w.sheep) s.m = 'slot'; addSheep(w, 'hoshi', { x: 0, z: 0, y: 5 }); assert.equal(w.later.filter((l) => l.late === 'hoshi').length, 1);
+});
+test('端から来る雲は、島の上を通るまで消えない', () => { // 前は、はしの雲が出た瞬間に消えていた
+  for (const p of PLACES) { const w = newRun({ place: p.id, seed: 3 }); w.clouds = []; w.nextCloud = 1e9; const ids = Array.from({ length: 30 }, () => cloud(w).id); const near = new Set(); for (let i = 0; i < 150 * 60; i++) { step(w, { x: 0, z: 0, hold: false }); w.t = 10; w.ev.length = 0; for (const c of w.clouds) if (Math.hypot(c.x, c.z) < p.R) near.add(c.id); } assert.equal(ids.filter((i) => near.has(i)).length, 30, p.id); assert.ok(w.clouds.length < 12, '出ていった雲は消える'); }
+});
+test('昼すぎには、どの場所でも、にじの雲が来る', () => { for (const p of PLACES) { const w = newRun({ place: p.id, seed: 9 }); let n = 0; const seen = new Set(); while (w.t < 200) { step(w, { x: 0, z: 0, hold: false }); w.ev.length = 0; for (const c of w.clouds) if (c.k === 'niji' && !seen.has(c.id)) { seen.add(c.id); n++; } } assert.ok(n >= 3, `${p.id} ${n}`); } });
+test('始めの雲は、始めの6匹で割れる', () => { for (const p of PLACES) for (let s = 1; s <= 8; s++) { const w = newRun({ place: p.id, seed: s }); const c = w.clouds[0]; assert.ok(Math.hypot(c.x, c.z) < 12); let g = 0; while (w.pops < 1 && g++ < 40 * 60) { const u = under(w, w.dog.x, w.dog.z); const inHold = w.mode === 'hold'; const dx = c.x - w.dog.x; const dz = c.z - w.dog.z; const d = Math.hypot(dx, dz) || 1; const hold = inHold ? preview(w).volts < c.need * 1.02 && w.hold.wob < 0.5 : u === c && d < 1.5; step(w, { x: inHold || d < 1.2 ? 0 : dx / d, z: inHold || d < 1.2 ? 0 : dz / d, hold }); w.ev.length = 0; } assert.ok(w.pops >= 1 && w.t < 32, `${p.id} ${s} ${w.t.toFixed(0)}秒`); } });
+test('下の数字（いまの力）は、くずさずに積んで打った時の数字に近い', () => { const w = newRun({ seed: 5 }); const b = makeBot('normal', 2); let n = 0; const r = []; while (w.t < 200) { if (w.mode === 'free' && w.cool <= 0) w.pw = power(w); step(w, b(w)); for (const e of w.ev) if (e.e === 'bolt') r.push(e.V / w.pw); w.ev.length = 0; n++; } r.sort((a, q) => a - q); const mid = r[Math.floor(r.length / 2)]; assert.ok(mid > 0.35 && mid < 2.2, `まん中 ${mid.toFixed(2)}`); assert.ok(n > 0); });
+test('天気：同じ日に同じ天気は並ばず、全部が回ってくる', () => { const seen = new Set(); for (let r = 1; r < 60; r++) { const d = PLACES.map((_, i) => skyFor(r, i)); assert.equal(new Set(d).size, 4, `${r}日目 ${d}`); d.forEach((x) => seen.add(x)); } assert.equal(seen.size, SKYS.length - 1); assert.equal(skyFor(0, 0), 'hare'); });
+test('1コマの計算は速い', () => { const w = newRun({ seed: 2 }); while (w.sheep.length < MAXN) addSheep(w, ORDER[w.sheep.length % ORDER.length], { m: 'walk', x: Math.random() * 20 - 10, z: Math.random() * 20 - 10 }); const b = makeBot('normal', 1); for (let i = 0; i < 300; i++) step(w, b(w)); const t = performance.now(); for (let i = 0; i < 1200; i++) { step(w, b(w)); w.ev.length = 0; } const ms = (performance.now() - t) / 1200; assert.ok(ms < 3, `${ms.toFixed(2)}ms`); assert.ok(DT > 0 && LEN > 0 && KINDS.siro); });
