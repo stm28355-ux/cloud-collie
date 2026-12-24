@@ -28,7 +28,7 @@ export class View {
   // 世界を替える（場所・犬）
   world(w) {
     if (this.placeId !== w.pl.id) { this.placeId = w.pl.id; this.land.build(w.pl, { grass: this.low ? 0.35 : matchMedia('(pointer:coarse)').matches ? 0.6 : 1 }); }
-    if (this.dogK !== w.dogK) { if (this.dog) this.S.remove(this.dog.root); this.dogK = w.dogK; this.dog = this.dogs[w.dogK] ??= new Quad(w.dogK, { scale: 1.18 }); this.S.add(this.dog.root); }
+    if (this.dogK !== w.dogK) { if (this.dog) this.S.remove(this.dog.root); this.dogK = w.dogK; this.dog = this.dogs[w.dogK] ??= new Quad(w.dogK, { scale: 1.18 }); this.S.add(this.dog.root); } this.dog.bell(this.cow);
     for (const [, c] of this.clouds) this.S.remove(c.g); this.clouds.clear(); for (const [, q] of this.wolves) this.S.remove(q.rig.root); this.wolves.clear(); this.mem.clear(); this.fx.clear(); this.yaw = 0; this.at.set(w.G.x, w.pl.h(w.G.x, w.G.z) + 1.5, w.G.z); this.dist = 12; this.pitch = 0.36; this.idle = 0; this.lookUp = 0; this.shake = 0; this.flash = 0; this.zoomK = 0;
   }
   ground = (x, z) => this.land.pl.h(x, z);

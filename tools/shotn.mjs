@@ -1,6 +1,6 @@
 // 何枚もまとめて撮る：node tools/shotn.mjs <出力フォルダ> 幅x高さ 名前=ページ[@@押した後の式[@@待つミリ秒]] ...
 import { launch, attach, sleep } from './cdp.mjs'; import { serve } from './serve.mjs'; import { writeFileSync, mkdirSync } from 'node:fs'; import { tmpdir } from 'node:os';
-const [, , out, size, ...list] = process.argv; const [w, h] = size.split('x').map(Number); const port = 5400 + Math.floor(Math.random() * 500); const s = await serve(port); mkdirSync(out, { recursive: true });
+const [, , out, size, ...list] = process.argv; const [w, h] = size.split('x').map(Number); const port = 5600 + Math.floor(Math.random() * 3000); const s = await serve(port); mkdirSync(out, { recursive: true });
 const c = await launch({ port: port + 4000, userDataDir: `${tmpdir()}/ccshot${port}` });
 try { await Promise.all(list.map(async (it) => { const [name, ...rest] = it.split('='); const [url, expr, wait] = rest.join('=').split('@@'); const { targetId } = await c.send('Target.createTarget', { url: 'about:blank', newWindow: true }); const p = await attach(c, targetId); await p.send('Runtime.enable');
   c.on((m) => { if (m.sessionId !== p.sessionId) return; if (m.method === 'Runtime.exceptionThrown') console.log(name, 'ERR', m.params.exceptionDetails.exception?.description?.slice(0, 600)); if (m.method === 'Runtime.consoleAPICalled' && /error|warn/.test(m.params.type)) console.log(name, m.params.type, m.params.args.map((a) => a.value ?? a.description).join(' ').slice(0, 900)); });

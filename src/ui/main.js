@@ -29,10 +29,10 @@ const setMode = (n) => { mode = n; document.body.dataset.screen = n; document.bo
 
 // ---- 遊ぶ ----
 function begin(o = {}) {
-  closeDialog('go'); page.$page.innerHTML = ''; const seed = o.seed ?? (Date.now() % 1e6) + 1; w = newRun({ place: o.place ?? m.place, seed, party: o.party ?? m.pen, dog: o.dog ?? m.dog, sky: o.sky ?? page.skyOf(m, o.place ?? m.place) }); bot = null; codes = []; photo = null; snap = 0; acc = 0; pw = power(w); stopT = slow = overT = 0; hint = {}; paused = false; view.free = null; view.world(w); hud.reset(); setMode('play'); snd.setMusic('morning'); snd.play('go');
+  closeDialog('go'); page.$page.innerHTML = ''; const seed = o.seed ?? (Date.now() % 1e6) + 1; w = newRun({ place: o.place ?? m.place, seed, party: o.party ?? m.pen, dog: o.dog ?? m.dog, sky: o.sky ?? page.skyOf(m, o.place ?? m.place) }); view.cow = opened(m, 'bell'); bot = null; codes = []; photo = null; snap = 0; acc = 0; pw = power(w); stopT = slow = overT = 0; hint = {}; paused = false; view.free = null; view.world(w); hud.reset(); setMode('play'); snd.setMusic('morning'); snd.play('go');
   if (!TEST) focusStart('一日', `${w.place}:${w.sky}:${seed}:${w.dogK}:${m.pen.join('.') || '-'}`);
 }
-function attract() { w = newRun({ place: m.place, seed: 7, party: ['ame', 'inazuma', 'suji', 'niji'], dog: m.dog }); bot = makeBot('keen', 3); for (let i = 0; i < 34 * 60; i++) { step(w, bot(w)); w.ev.length = 0; } view.free = null; view.world(w); acc = 0; }
+function attract() { view.cow = opened(m, 'bell'); w = newRun({ place: m.place, seed: 7, party: ['ame', 'inazuma', 'suji', 'niji'], dog: m.dog }); bot = makeBot('keen', 3); for (let i = 0; i < 34 * 60; i++) { step(w, bot(w)); w.ev.length = 0; } view.free = null; view.world(w); acc = 0; }
 function toTitle() { hud.reset(); if (!bot || mode === 'result') attract(); setMode('title'); page.title(P, m); snd.setMusic('title'); }
 function toMap() { hud.reset(); if (!bot) attract(); setMode('map'); page.map(P, m, focusSheep); snd.setMusic('map'); }
 function depart() { if (!m.runs) return begin(); toMap(); }
@@ -76,7 +76,7 @@ function guide(dt) {
 }
 function tickPlay() {
   let c = 0;
-  if (!bot) { const i = input.read(DT); const s = Math.sin(view.yaw); const k = Math.cos(view.yaw); c = input.encode(i.x * k + i.y * s, -i.x * s + i.y * k, i.hold); const L = codes[codes.length - 1]; if (L && L[0] === c) L[1]++; else codes.push([c, 1]); step(w, input.decode(c)); } else step(w, bot(w));
+  if (!bot) { const i = input.read(DT); const s = Math.sin(view.yaw); const k = Math.cos(view.yaw); c = input.encode(i.x * k + i.y * s, -i.x * s + i.y * k, i.hold); const L = codes[codes.length - 1]; if (L && L[0] === c) L[1]++; else codes.push([c, 1]); step(w, input.decode(c)); } else step(w, bot(w)); if (view.cow && mode === 'play' && Math.hypot(w.dog.vx, w.dog.vz) > 3 && Math.floor(w.t / 0.36) !== Math.floor((w.t - DT) / 0.36)) snd.play('cow', { i: Math.floor(w.t / 0.36) });
   for (const e of w.ev) happen(e); w.ev.length = 0;
 }
 let slowT = 0; let badT = 0;

@@ -71,7 +71,7 @@ try {
     const scenes = (await p.evaluate('window.__scenes')).filter((s) => !only || only.includes(s.name));
     for (const sc of scenes) {
       await p.evaluate(`window.__go('${sc.name}')`);
-      await sleep(700);
+      await sleep(700); await p.evaluate(`document.getAnimations().forEach((a)=>{try{if(a.effect.getComputedTiming().endTime!==Infinity)a.finish()}catch{}});1`); await sleep(120); // 横から入る物を、入り終わりにしてから撮る
       const { data } = await p.send('Page.captureScreenshot', { format: 'png' });
       writeFileSync(join(out, `${w}x${h}-${sc.name}.png`), Buffer.from(data, 'base64'));
       const issues = await p.evaluate(CHECK);

@@ -17,6 +17,11 @@ export class Quad {
     this.leg = LEGS.map((n) => { const a = this.J.J[`${n}1`]; const b = this.J.J[`${n}2`]; const c = this.J.J[`${n}3`]; const u = [b[2] - a[2], b[1] - a[1]]; const l = [c[2] - b[2], c[1] - b[1]]; return { n, side: Math.sign(a[0]), front: n[0] === 'F', hip: a, foot: c, U: Math.hypot(...u), D: Math.hypot(...l), ua: Math.atan2(u[0], -u[1]), la: Math.atan2(l[0], -l[1]), g: 0 }; });
     this.ph = 0; this.sp = 0; this.dir = 0; this.lean = 0; this.pit = 0; this.ear = [0, 0]; this.earV = [0, 0]; this.tw = 0; this.t = Math.random() * 9; this.pose = { sit: 0, jaw: 0, look: 0, tilt: 0, crouch: 0, bark: 0, lookY: 0, shiver: 0 }; this.pre = null; this.air = 0;
   }
+  // 金のカウベル（印12個）：首輪の下にさげる。骨の子なので、走ると一緒にゆれる
+  bell(on) {
+    if (on && !this.cow) { const g = new T.CylinderGeometry(0.045, 0.085, 0.12, 8, 1); const n = g.attributes.position.count; const c = new Float32Array(n * 3); const k = new T.Color('#ffb81c'); for (let i = 0; i < n; i++) c.set([k.r, k.g, k.b], i * 3); g.setAttribute('color', new T.BufferAttribute(c, 3)); const m = (this.cow = new T.Mesh(g, poster({ rim: 0.6, key: 'cow' }))); const q = this.J.J; const a = q.neck; const h = q.head; m.position.set(0, (h[1] - a[1]) * 0.3 - 0.13, (h[2] - a[2]) * 0.3 + 0.17); m.rotation.x = -0.25; m.castShadow = true; this.b.neck.add(m); }
+    if (this.cow) this.cow.visible = !!on;
+  }
   // s：{ x, y, z, dir, speed }。ground(x,z) で足の高さを合わせる
   update(dt, s, ground) {
     const P = this.pose; const b = this.b; const L = this.J.L; this.t += dt; const k = 1 - Math.exp(-12 * dt); this.sp += (s.speed / this.scale - this.sp) * k; const v = this.sp;

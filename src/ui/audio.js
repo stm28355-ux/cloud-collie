@@ -26,6 +26,7 @@ let last = {}; const gate = (k, ms) => { const t = performance.now(); if (t - (l
 export const DOGV = { collie: 1, shiba: 1.22, corgi: 1.1, samoyed: 0.82 };
 // ---- 鳴らす音の表 ----
 export const SOUNDS = {
+  cow: ({ i = 0 }) => bell(fx, ctx.currentTime, up([0, 2, 4, 2][i % 4], 72), 0.2), // 走る犬の、金のカウベル
   tap: () => { const t = ctx.currentTime; osc(fx, 'triangle', 620, t, 0.001, 0.07, 0.35, 420); hiss(fx, t, 0.001, 0.02, 0.2, 'highpass', 2500); }, // 木の板
   go: () => { const t = ctx.currentTime; [55, 62, 67, 71].forEach((m, i) => horn(fx, t + i * 0.14, m, i === 3 ? 0.9 : 0.2, 0.3)); wan(t + 0.62, 1, 0.5); },
   hold: () => { const t = ctx.currentTime; hiss(fx, t, 0.1, 0.3, 0.16, 'bandpass', 700, 1, 2200); bell(fx, t, 79, 0.12); },
